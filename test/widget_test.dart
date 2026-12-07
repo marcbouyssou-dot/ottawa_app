@@ -15,10 +15,14 @@ Future<void> tap(WidgetTester t, String label) async {
 }
 
 Future<void> answer(WidgetTester t, String key, String label) async {
-  final target = find
-      .descendant(of: find.byKey(ValueKey(key)), matching: find.text(label))
-      .hitTestable();
+  final target = find.descendant(
+    of: find.byKey(ValueKey(key)),
+    matching: find.text(label),
+  );
   expect(target, findsOneWidget);
+  await t.ensureVisible(target);
+  await t.pumpAndSettle();
+  expect(target.hitTestable(), findsOneWidget);
   await t.tap(target);
   await t.pumpAndSettle();
 }
@@ -29,9 +33,10 @@ Future<void> launch(WidgetTester t, {Size size = const Size(390, 780)}) async {
   addTearDown(t.view.resetPhysicalSize);
   addTearDown(t.view.resetDevicePixelRatio);
   await t.pumpWidget(const OttawaApp());
-  expect(find.text('Évaluer avant d’orienter'), findsOneWidget);
-  await t.pump(const Duration(milliseconds: 900));
-  await t.pumpAndSettle();
+  expect(find.text('Ouvrir Ottawa'), findsOneWidget);
+  await t.pump(const Duration(seconds: 2));
+  expect(find.text('Ouvrir Ottawa'), findsOneWidget);
+  await tap(t, 'Ouvrir Ottawa');
   expect(find.text('Cheville').hitTestable(), findsOneWidget);
   expect(find.text('Genou').hitTestable(), findsOneWidget);
 }
@@ -39,9 +44,9 @@ Future<void> launch(WidgetTester t, {Size size = const Size(390, 780)}) async {
 Future<void> enterExam(WidgetTester t, [String region = 'Cheville']) async {
   await tap(t, region);
   await tap(t, 'Gauche');
-  await answer(t, 'scope', 'Oui');
   await answer(t, 'alert', 'Non');
-  await tap(t, 'Passer aux critères');
+  await answer(t, 'scope', 'Oui');
+  expect(find.text('Examen Ottawa'), findsOneWidget);
 }
 
 void main() {
@@ -62,29 +67,36 @@ void main() {
     expect(find.text('À propos'), findsOneWidget);
   });
 
-  testWidgets('Les cinq critères du genou sur un écran mobile', (t) async {
-    await launch(t);
-    await enterExam(t, 'Genou');
-    for (final (i, label) in compactLabels[Zone.genou]!.indexed) {
-      expect(find.text(label).hitTestable(), findsOneWidget);
-      await answer(t, 'item-$i', 'Non');
-    }
-    await tap(t, 'Voir la synthèse');
-    expect(
-      find.text('Pas d’indication de radiographie selon Ottawa seul'),
-      findsOneWidget,
-    );
-    await tap(t, 'Retour');
-    expect(find.text('5 / 5 éléments renseignés'), findsOneWidget);
-    expect(t.takeException(), isNull);
-  });
+  testWidgets(
+    'Consignes du genou visibles, quatre pas séparés et négatif complet',
+    (t) async {
+      await launch(t);
+      await enterExam(t, 'Genou');
+      expect(find.text(bedsideGuides[Zone.genou]!.first), findsOneWidget);
+      for (var i = 0; i < 4; i++) {
+        await answer(t, 'item-$i', 'Non');
+      }
+      await answer(t, 'walk-injury', 'Oui');
+      await answer(t, 'walk-exam', 'Non');
+      await tap(t, 'Voir la synthèse');
+      expect(
+        find.text('Pas d’indication de radiographie selon Ottawa seul'),
+        findsOneWidget,
+      );
+      await tap(t, 'Retour');
+      expect(find.text('5 / 5 éléments renseignés'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    },
+  );
 
   testWidgets('Repère complet accessible sans perdre la réponse', (t) async {
     await launch(t);
     await enterExam(t);
     await answer(t, 'item-1', 'Oui');
     final label = compactLabels[Zone.cheville]![1];
-    await t.tap(find.byTooltip('Repère : $label'));
+    final guide = find.byTooltip('Repère : $label');
+    await t.ensureVisible(guide);
+    await t.tap(guide);
     await t.pumpAndSettle();
     expect(find.text(examiner[Zone.cheville]![1]), findsOneWidget);
     await tap(t, 'Fermer');
@@ -94,9 +106,11 @@ void main() {
   testWidgets('Préconisation positive, puis PDF et mentions', (t) async {
     await launch(t, size: const Size(390, 844));
     await enterExam(t);
-    for (final (i, label) in ['Oui', 'Oui', 'Non', 'Non'].indexed) {
+    for (final (i, label) in ['Oui', 'Oui', 'Non'].indexed) {
       await answer(t, 'item-$i', label);
     }
+    await answer(t, 'walk-injury', 'Non');
+    await answer(t, 'walk-exam', 'Non');
     await tap(t, 'Voir la synthèse');
     expect(
       find.text('Radiographie de la cheville à envisager selon Ottawa'),
@@ -150,7 +164,7 @@ void main() {
         findsOneWidget,
       );
       await tap(t, 'Retour');
-      expect(find.text('Le cadre de l’examen'), findsOneWidget);
+      expect(find.text('Avant les tests'), findsOneWidget);
     },
   );
 
@@ -166,7 +180,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.text('0 / 3 critères positifs · repère de saisie, pas un seuil.'),
+      find.text('0 / 3 critères positifs · repère, pas un score.'),
       findsOneWidget,
     );
   });

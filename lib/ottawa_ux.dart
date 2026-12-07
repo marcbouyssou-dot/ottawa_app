@@ -192,9 +192,27 @@ class OttawaSplash extends StatelessWidget {
                     ),
                     const SizedBox(height: 9),
                     const Text(
-                      'Évaluer avant d’orienter',
+                      'Aide à l’orientation après un traumatisme',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 15, color: Color(0xFFDAE8FF)),
+                      style: TextStyle(fontSize: 14, color: Color(0xFFDAE8FF)),
+                    ),
+                    const SizedBox(height: 17),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(26),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 12,
+                      ),
+                      child: const Text(
+                        'Ouvrir Ottawa',
+                        style: TextStyle(
+                          color: _navy,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -270,7 +288,7 @@ class OttawaHero extends StatelessWidget {
               ),
               SizedBox(height: 10),
               Text(
-                'Démonstration · Données fictives',
+                'Traumatisme aigu · Aide à l’orientation',
                 style: TextStyle(color: Color(0xFFE0EAFF), fontSize: 11),
               ),
             ],
@@ -413,8 +431,16 @@ class _ZoneSymbol extends CustomPainter {
         path.cubicTo(3, 6, 10, 4, 15, 6);
         path.cubicTo(21, 8, 15, 13, 14, 18);
         path.quadraticBezierTo(13, 23, 9, 21);
-        canvas.drawCircle(const Offset(16, 3), 1.7, line);
-        canvas.drawCircle(const Offset(11, 2.5), 1.1, line);
+        final toes = Paint()..color = _blue;
+        for (final (center, radius) in const [
+          (Offset(5.5, 6.2), .85),
+          (Offset(7.5, 4), .95),
+          (Offset(10, 2.8), 1.05),
+          (Offset(12.8, 2.4), 1.15),
+          (Offset(16.1, 3.2), 1.53),
+        ]) {
+          canvas.drawCircle(center, radius, toes);
+        }
       case Zone.genou:
         path.moveTo(3, 4);
         path.lineTo(15, 7);
@@ -440,7 +466,7 @@ class OttawaStages extends StatelessWidget {
   final int active;
   @override
   Widget build(BuildContext context) {
-    const labels = ['Cadre', 'Examen', 'Synthèse'];
+    const labels = ['Examen', 'Synthèse'];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -455,7 +481,7 @@ class OttawaStages extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 5),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(20),
-                    color: active == i + 1 || (active > 3 && i == 2)
+                    color: (active == 2 && i == 0) || (active >= 3 && i == 1)
                         ? const Color(0xFFDAE9FF)
                         : const Color(0xFFE7EEF8),
                   ),
@@ -474,7 +500,7 @@ class OttawaStages extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         const Text(
-          'DÉMO · Données fictives uniquement',
+          'Version de validation · Sans données patient',
           style: TextStyle(color: _muted, fontSize: 10),
         ),
       ],

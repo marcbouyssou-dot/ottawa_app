@@ -56,7 +56,9 @@ class _OttawaPageState extends State<OttawaPage> {
   final scroll = ScrollController();
 
   Zone zone = Zone.cheville;
-  Answer? scope, alert;
+  Answer? scope, alert, walkAtInjury, walkAtExam;
+  Zone? selectedZone;
+  bool showContext = true;
   List<Answer?> answers = List.filled(items[Zone.cheville]!.length, null);
   bool exporting = false;
   String side = 'Non renseigné';
@@ -74,14 +76,6 @@ class _OttawaPageState extends State<OttawaPage> {
       answers.where((a) => a == Answer.oui || a == Answer.non).length;
   String get tally => '$positiveCount / $criteriaCount critères positifs';
   bool get assessmentReady => outcome != Outcome.examenIncomplet;
-
-  @override
-  void initState() {
-    super.initState();
-    Future<void>.delayed(const Duration(milliseconds: 850), () {
-      if (mounted && opening) setState(() => opening = false);
-    });
-  }
 
   @override
   void dispose() {
@@ -121,6 +115,8 @@ class _OttawaPageState extends State<OttawaPage> {
         scope: scope,
         alert: alert,
         answers: answers,
+        walkAtInjury: walkAtInjury,
+        walkAtExam: walkAtExam,
         patient: patient.text,
         kine: kine.text,
         doctor: doctor.text,
@@ -182,6 +178,12 @@ class _OttawaPageState extends State<OttawaPage> {
                   '${items[report.zone]![i]} : ${answerLabel(report.answers[i])}',
                 ),
               ),
+            pw.Text(
+              'Quatre pas impossibles juste après : ${answerLabel(report.walkAtInjury)}',
+            ),
+            pw.Text(
+              'Quatre pas impossibles à l’examen : ${answerLabel(report.walkAtExam)}',
+            ),
             pw.SizedBox(height: 12),
             pw.Text(
               result.label,
@@ -307,8 +309,10 @@ class _OttawaPageState extends State<OttawaPage> {
       step = 0;
       zone = Zone.cheville;
       side = 'Non renseigné';
-      scope = alert = null;
+      scope = alert = walkAtInjury = walkAtExam = null;
+      showContext = true;
       answers = List.filled(items[zone]!.length, null);
+      selectedZone = null;
       patient.text = 'Camille Démo';
       kine.text = 'Kiné Démo';
       doctor.text = 'Dr Démo';
@@ -377,48 +381,33 @@ class _OttawaPageState extends State<OttawaPage> {
     );
   }
 
-  Future<void> openZone(Zone value) async {
-    final selected = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                '${value.label} · Quel côté ?',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 12,
-                runSpacing: 8,
-                children: [
-                  for (final option in ['Gauche', 'Droit'])
-                    FilledButton.tonal(
-                      onPressed: () => Navigator.pop(context, option),
-                      child: Text(option),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (!mounted || selected == null) return;
+  void openAssessment(Zone value, String selected) {
     if (zone != value || side != selected) {
       zone = value;
       side = selected;
-      scope = alert = null;
+      scope = alert = walkAtInjury = walkAtExam = null;
+      showContext = true;
       answers = List.filled(items[zone]!.length, null);
       diagnosis.clear();
       notes.clear();
     }
-    go(1);
+    go(2);
+  }
+
+  void recordContext({Answer? applicable, Answer? priority}) {
+    setState(() {
+      scope = applicable ?? scope;
+      alert = priority ?? alert;
+      if (scope == Answer.oui && alert == Answer.non) showContext = false;
+    });
+  }
+
+  void recordWalking({Answer? injury, Answer? exam}) {
+    setState(() {
+      walkAtInjury = injury ?? walkAtInjury;
+      walkAtExam = exam ?? walkAtExam;
+      answers[answers.length - 1] = walkingCriterion(walkAtInjury, walkAtExam);
+    });
   }
 
   void readDetails(String title, String body, {bool hasLink = false}) {
@@ -431,8 +420,10 @@ class _OttawaPageState extends State<OttawaPage> {
         actions: [
           if (hasLink)
             TextButton(
-              onPressed: () =>
-                  copy(zone == Zone.genou ? hasKnee : hasAnkle, 'Lien HAS'),
+              onPressed: () => copy(
+                zone == Zone.genou ? hasKnee : hasAnkleGuide,
+                'Lien HAS',
+              ),
               child: const Text('Copier la référence HAS'),
             ),
           TextButton(
@@ -465,7 +456,34 @@ class _OttawaPageState extends State<OttawaPage> {
                 width: box.maxWidth >= 630
                     ? (box.maxWidth - 24) / 3
                     : box.maxWidth,
-                child: ZoneTile(zone: z, onTap: () => openZone(z)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ZoneTile(
+                      zone: z,
+                      onTap: () => setState(
+                        () => selectedZone = selectedZone == z ? null : z,
+                      ),
+                    ),
+                    if (selectedZone == z)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
+                        child: Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            const Text('Côté :'),
+                            for (final side in ['Gauche', 'Droit'])
+                              FilledButton.tonal(
+                                onPressed: () => openAssessment(z, side),
+                                child: Text(side),
+                              ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
               ),
           ],
         ),
@@ -475,87 +493,141 @@ class _OttawaPageState extends State<OttawaPage> {
 
   Widget assessmentContext() {
     final knee = zone == Zone.genou;
+    return AssessmentPanel(
+      children: [
+        Material(
+          color: Colors.transparent,
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Avant les tests'),
+            subtitle: Text(
+              scope == Answer.oui && alert == Answer.non
+                  ? 'Règle applicable · pas d’autre motif signalé'
+                  : 'Vérifier le contexte du traumatisme',
+            ),
+            trailing: Icon(showContext ? Icons.expand_less : Icons.expand_more),
+            onTap: () => setState(() => showContext = !showContext),
+          ),
+        ),
+        if (showContext) ...[
+          CheckRow(
+            key: const ValueKey('alert'),
+            title: 'Autre motif d’orientation ou d’imagerie ?',
+            detail: 'Si oui, ne pas attendre le résultat d’Ottawa.',
+            value: alert,
+            onChange: (v) => recordContext(priority: v),
+            onGuide: () => readDetails(
+              'Orientation indépendante d’Ottawa',
+              knee
+                  ? 'Par exemple : autre douleur osseuse focale, plaie profonde. Suivre la filière adaptée à la situation.'
+                  : 'Si la situation impose un avis ou une orientation, suivre la filière adaptée sans attendre les tests.',
+            ),
+          ),
+          if (alert != Answer.oui)
+            CheckRow(
+              key: const ValueKey('scope'),
+              title: 'Règle d’Ottawa applicable ?',
+              detail: knee
+                  ? 'Adulte, traumatisme aigu du genou dans les 7 derniers jours, sans exclusion HAS.'
+                  : 'Adulte, traumatisme aigu de la ${zone == Zone.pied ? 'région du médio-pied' : 'cheville'}, examen interprétable.',
+              value: scope,
+              onChange: (v) => recordContext(applicable: v),
+              onGuide: () => readDetails(
+                'Conditions d’application',
+                knee
+                    ? 'Exclusions HAS : traumatisme de plus de 7 jours, grossesse, lésion cutanée isolée, visite aux urgences avec radiographies préalables, précédente visite aux urgences pour la même lésion, trouble de conscience, paraplégie, traumatismes ou fractures multiples.'
+                    : 'Cette version couvre l’adulte après traumatisme aigu. Si l’examen n’est pas fiable ou si le contexte sort du parcours utilisé, ne pas conclure automatiquement. La limite de 7 jours affichée pour le genou n’est pas appliquée à la cheville ou au pied dans cet outil.',
+                hasLink: true,
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+
+  Widget quickAssessment() {
+    final canExamine = scope == Answer.oui && alert == Answer.non;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ScreenHeading(
           kicker: '${zone.label.toUpperCase()} · ${side.toUpperCase()}',
-          title: 'Le cadre de l’examen',
-          subtitle: 'Deux vérifications avant les critères Ottawa.',
+          title: 'Examen Ottawa',
+          subtitle: canExamine
+              ? '$recordedCount / ${answers.length} éléments renseignés'
+              : 'Vérifier si la règle peut s’appliquer.',
         ),
-        const SizedBox(height: 16),
-        AssessmentPanel(
-          children: [
+        const SizedBox(height: 12),
+        assessmentContext(),
+        if (canExamine) ...[
+          const SizedBox(height: 12),
+          AssessmentPanel(
+            compact: true,
+            children: [
+              for (var i = 0; i < answers.length - 1; i++)
+                CheckRow(
+                  key: ValueKey('item-$i'),
+                  title: compactLabels[zone]![i],
+                  detail: bedsideGuides[zone]![i],
+                  value: answers[i],
+                  onChange: (v) => setState(() => answers[i] = v),
+                  onGuide: () =>
+                      readDetails(items[zone]![i], examiner[zone]![i]),
+                  compact: true,
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          section('Marche · quatre pas en charge', [
+            const Text(
+              'Deux appuis par jambe, même en boitant. Ne pas faire marcher si l’essai paraît dangereux.',
+            ),
+            const SizedBox(height: 6),
             CheckRow(
-              key: const ValueKey('scope'),
-              title: 'La règle est-elle applicable ?',
-              detail: knee
-                  ? 'Adulte, traumatisme du genou dans les sept derniers jours. Vérifier les exclusions.'
-                  : 'Adulte, traumatisme aigu de la cheville ou du médio-pied et examen interprétable.',
-              value: scope,
-              onChange: (v) => setState(() => scope = v),
-              onGuide: () => readDetails(
-                'Conditions d’application',
-                knee
-                    ? 'La HAS prévoit notamment des exclusions en cas de grossesse, de lésions cutanées isolées, de réévaluation aux urgences pour la même lésion, de troubles de conscience, de paraplégie ou de traumatismes multiples.'
-                    : 'En cas de doute sur le champ d’application ou d’examen non fiable, ne pas conclure avec la règle. Vérifier les conditions du protocole utilisé.',
-                hasLink: true,
-              ),
+              key: const ValueKey('walk-injury'),
+              title: 'Impossible juste après le traumatisme ?',
+              value: walkAtInjury,
+              onChange: (v) => recordWalking(injury: v),
+              onGuide: () =>
+                  readDetails('Appui juste après le traumatisme', appuiRepere),
+              compact: true,
             ),
             CheckRow(
-              key: const ValueKey('alert'),
-              title: 'Autre motif d’orientation ou d’imagerie ?',
-              detail:
-                  'Si oui, la règle d’Ottawa ne doit pas retarder l’orientation.',
-              value: alert,
-              onChange: (v) => setState(() => alert = v),
-              onGuide: () => readDetails(
-                'Orientation indépendante d’Ottawa',
-                knee
-                    ? 'Par exemple : autre douleur osseuse focale, plaie profonde. Suivre la filière adaptée à la situation.'
-                    : 'La règle d’Ottawa ne permet pas d’écarter un autre motif d’orientation ou d’imagerie. Suivre la filière adaptée à la situation.',
-              ),
+              key: const ValueKey('walk-exam'),
+              title: 'Impossible à l’examen ?',
+              value: walkAtExam,
+              onChange: (v) => recordWalking(exam: v),
+              onGuide: () => readDetails('Appui lors de l’examen', appuiRepere),
+              compact: true,
             ),
-          ],
-        ),
+          ]),
+        ],
       ],
     );
   }
 
-  Widget quickAssessment() => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      ScreenHeading(
-        kicker: '${zone.label.toUpperCase()} · ${side.toUpperCase()}',
-        title: 'Critères Ottawa',
-        subtitle: '$recordedCount / ${answers.length} éléments renseignés',
-      ),
-      const SizedBox(height: 12),
-      AssessmentPanel(
-        compact: true,
-        children: [
-          for (var i = 0; i < answers.length; i++)
-            CheckRow(
-              key: ValueKey('item-$i'),
-              title: compactLabels[zone]![i],
-              value: answers[i],
-              onChange: (v) => setState(() => answers[i] = v),
-              onGuide: () => readDetails(items[zone]![i], examiner[zone]![i]),
-              compact: true,
-            ),
-        ],
-      ),
-      const SizedBox(height: 8),
+  List<Widget> synthesisEvidence() => [
+    if (zone != Zone.genou)
+      Text('Douleur dans la zone : ${answerLabel(answers.first)}'),
+    if (positiveCount > 0) ...[
+      const SizedBox(height: 6),
       const Text(
-        'ⓘ  Repères d’examen disponibles pour chaque critère.',
-        style: TextStyle(color: Color(0xFF41546D), fontSize: 12),
+        'Critères positifs',
+        style: TextStyle(fontWeight: FontWeight.w700),
+      ),
+      for (var i = zone == Zone.genou ? 0 : 1; i < answers.length; i++)
+        if (answers[i] == Answer.oui) Text('• ${compactLabels[zone]![i]}'),
+    ],
+    if (recordedCount < answers.length) ...[
+      const SizedBox(height: 6),
+      Text(
+        '${answers.length - recordedCount} élément(s) non renseigné(s) ou non évalué(s).',
       ),
     ],
-  );
+  ];
 
   Widget screenContent() {
     if (step == 0) return contextChoice();
-    if (step == 1) return assessmentContext();
     if (step == 2) return quickAssessment();
     if (step == resultStep) {
       return section('Synthèse · ${zone.label} ${side.toLowerCase()}', [
@@ -572,13 +644,22 @@ class _OttawaPageState extends State<OttawaPage> {
         ),
         const SizedBox(height: 8),
         Text(outcome.detail),
+        if (scope == null ||
+            scope == Answer.nonEvalue ||
+            alert == null ||
+            alert == Answer.nonEvalue)
+          if (outcome == Outcome.examenIncomplet)
+            const Text(
+              'Reviens à « Avant les tests » pour vérifier si la règle peut s’appliquer.',
+            ),
         if (scope == Answer.oui && alert == Answer.non) ...[
           const SizedBox(height: 10),
-          Text('$tally · repère de saisie, pas un seuil.'),
+          Text('$tally · repère, pas un score.'),
+          ...synthesisEvidence(),
         ],
-        if (zone != Zone.genou && scope == Answer.oui && alert == Answer.non)
+        if (zone == Zone.cheville && outcome == Outcome.positif)
           const Text(
-            'Le parcours HAS ne se limite pas à la règle classique d’Ottawa.',
+            'Après torsion de cheville, la HAS 2025 prévoit une évaluation complémentaire (critères Bernois et diapason 128 Hz). Elle n’est pas calculée ici.',
           ),
         const SizedBox(height: 16),
         field(diagnosis, 'Conclusion kinésithérapique', lines: 2),
@@ -617,10 +698,7 @@ class _OttawaPageState extends State<OttawaPage> {
     ]);
   }
 
-  bool get bypassExam => alert == Answer.oui || scope == Answer.non;
-  bool get contextReady =>
-      alert == Answer.oui || (scope != null && alert != null);
-  int previousStep() => step == resultStep && bypassExam ? 1 : step - 1;
+  int previousStep() => step == 2 ? 0 : step - 1;
 
   @override
   Widget build(BuildContext context) {
@@ -640,7 +718,7 @@ class _OttawaPageState extends State<OttawaPage> {
                 if (step > 0)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-                    child: OttawaStages(active: step > 3 ? 3 : step),
+                    child: OttawaStages(active: step),
                   ),
                 Expanded(
                   child: SingleChildScrollView(
@@ -688,19 +766,13 @@ class _OttawaPageState extends State<OttawaPage> {
                           const SizedBox(width: 10),
                           Expanded(
                             child: FilledButton(
-                              onPressed:
-                                  exporting || (step == 1 && !contextReady)
+                              onPressed: exporting
                                   ? null
                                   : step == lastStep
                                   ? startOver
-                                  : () => go(
-                                      step == 1 && bypassExam
-                                          ? resultStep
-                                          : step + 1,
-                                    ),
+                                  : () => go(step + 1),
                               child: Text(switch (step) {
-                                1 when !bypassExam => 'Passer aux critères',
-                                1 || 2 => 'Voir la synthèse',
+                                2 => 'Voir la synthèse',
                                 3 => 'Préparer le compte rendu',
                                 4 => 'Continuer',
                                 _ => 'Nouvel examen',

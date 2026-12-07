@@ -8,6 +8,8 @@ final class OttawaReport {
     required this.side,
     required this.scope,
     required this.alert,
+    required this.walkAtInjury,
+    required this.walkAtExam,
     required List<Answer?> answers,
     required this.patient,
     required this.kine,
@@ -19,7 +21,7 @@ final class OttawaReport {
 
   final Zone zone;
   final String side, patient, kine, doctor, diagnosis, notes;
-  final Answer? scope, alert;
+  final Answer? scope, alert, walkAtInjury, walkAtExam;
   final List<Answer?> answers;
   final DateTime date;
 

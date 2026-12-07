@@ -13,6 +13,8 @@ extension ZoneLabel on Zone {
 }
 
 const hasAnkle = 'https://www.has-sante.fr/jcms/p_3460983/';
+const hasAnkleGuide =
+    'https://www.has-sante.fr/upload/docs/application/pdf/2025-05/_reco475_entorse_cheville_boiteaoutils.pdf#page=2';
 const hasKnee =
     'https://www.has-sante.fr/jcms/p_3278662/fr/pertinence-de-l-imagerie-en-cas-de-gonalgie-chez-l-adulte';
 const ankleOriginal = 'https://pubmed.ncbi.nlm.nih.gov/8433468/';
@@ -38,6 +40,37 @@ const items = <Zone, List<String>>{
     'Douleur de la tête de la fibula',
     'Impossible de fléchir le genou à 90°',
     bearing,
+  ],
+};
+
+/// Le critère est positif uniquement si l'incapacité est documentée aux deux moments.
+/// Pour un bilan négatif cette version exige que les deux moments soient renseignés.
+Answer? walkingCriterion(Answer? immediately, Answer? consultation) {
+  if (immediately == null || consultation == null) return null;
+  if (immediately == Answer.nonEvalue || consultation == Answer.nonEvalue) {
+    return Answer.nonEvalue;
+  }
+  return immediately == Answer.oui && consultation == Answer.oui
+      ? Answer.oui
+      : Answer.non;
+}
+
+const bedsideGuides = <Zone, List<String>>{
+  Zone.cheville: [
+    'Faire montrer la zone douloureuse autour des malléoles.',
+    'Palper la pointe externe et remonter sur le bord osseux arrière sur 6 cm.',
+    'Palper la pointe interne et remonter sur le bord osseux arrière sur 6 cm.',
+  ],
+  Zone.pied: [
+    'Faire montrer la douleur entre l’arrière-pied et l’avant-pied.',
+    'Palper la saillie à la base du 5e métatarsien, sur le bord externe.',
+    'Palper le naviculaire sur le bord interne du médio-pied.',
+  ],
+  Zone.genou: [
+    'Vérifier l’âge : 55 ans révolus comptent.',
+    'Palper la patella et vérifier l’absence de tout autre point osseux douloureux.',
+    'Palper la tête de la fibula, à l’extérieur, juste sous le genou.',
+    'Vérifier que la flexion atteint l’angle droit, sans forcer.',
   ],
 };
 

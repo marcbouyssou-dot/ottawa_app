@@ -4,6 +4,18 @@ import 'package:ottawa_app/ottawa_rules.dart';
 void main() {
   const y = Answer.oui, n = Answer.non, u = Answer.nonEvalue;
   test(
+    'Quatre pas : les deux incapacités sont requises, inconnues distinctes',
+    () {
+      expect(walkingCriterion(y, y), y);
+      expect(walkingCriterion(y, n), n);
+      expect(walkingCriterion(n, y), n);
+      expect(walkingCriterion(n, n), n);
+      expect(walkingCriterion(y, u), u);
+      expect(walkingCriterion(u, y), u);
+      expect(walkingCriterion(y, null), isNull);
+    },
+  );
+  test(
     'Genou: chacun des cinq critères suffit; aucun critère donne négatif',
     () {
       for (var i = 0; i < 5; i++) {
