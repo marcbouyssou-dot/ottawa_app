@@ -54,8 +54,14 @@ final class OttawaReport {
       'Prescription déclarée comme déjà établie par un professionnel habilité\n$prescription',
     if (notes.isNotEmpty) 'Observations\n$notes',
     'Compte rendu d’orientation · Document sans valeur d’ordonnance.',
-    if (zone == Zone.genou) hasKneeGuide else hasAnkleGuide,
   ];
 
-  String get plainText => 'Ottawa\n\n${sections.join('\n\n')}';
+  String get source => zone == Zone.genou ? hasKneeGuide : hasAnkleGuide;
+
+  String get sourceTitle => zone == Zone.genou
+      ? 'HAS · Imagerie du genou après traumatisme (2022)'
+      : 'HAS · Critères d’Ottawa cheville et pied (2025)';
+
+  String get plainText =>
+      'Ottawa\n\n${sections.join('\n\n')}\n\n$sourceTitle\n$source';
 }

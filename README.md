@@ -1,6 +1,6 @@
 # Ottawa V2 · Recette
 
-Application Flutter du dépôt [ottawa_app](https://github.com/marcbouyssou-dot/ottawa_app), reprise depuis le [commit Netlify de production](https://github.com/marcbouyssou-dot/ottawa_app/commit/0caafb27181eb0c3d723b1c3e072506b616154c5). Le clone local historique se trouve dans `~/PROJETS_IA/APPS_FLUTTER/ottawa_app`. La copie du Bureau correspondait à une archive sans historique. Netlify construit le site `ottawascore` depuis `main` avec `scripts/netlify-build.sh`, publie `build/web` et redirige les routes vers `index.html`. La recette est réservée aux données fictives jusqu’à validation clinique humaine.
+Application Flutter du dépôt [ottawa_app](https://github.com/marcbouyssou-dot/ottawa_app), reprise depuis le [commit Netlify de production](https://github.com/marcbouyssou-dot/ottawa_app/commit/0caafb27181eb0c3d723b1c3e072506b616154c5). Le clone local historique se trouve dans `~/PROJETS_IA/APPS_FLUTTER/ottawa_app`. La copie du Bureau correspondait à une archive sans historique. Netlify construit le site `ottawascore` depuis `main` avec `scripts/netlify-build.sh`, publie `build/web` et redirige les routes vers `index.html`. La recette est réservée aux données fictives jusqu’à validation clinique humaine. [Ouvrir la recette Netlify](https://recette-ottawa-v2--ottawascore.netlify.app/)
 
 ## Recette locale
 

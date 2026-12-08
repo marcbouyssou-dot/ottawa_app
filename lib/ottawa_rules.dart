@@ -152,9 +152,9 @@ extension OutcomeLabel on Outcome {
     Outcome.avisPrioritaire =>
       'Suivre la filière adaptée à la situation clinique.',
     Outcome.positif =>
-      'La règle oriente vers une radiographie. Tenir compte du contexte et du parcours de soins.',
+      'Tenir compte des autres signes et du parcours de soins pour confirmer l’orientation.',
     Outcome.negatif =>
-      'Aucune indication selon Ottawa pour ce territoire. Tenir compte des signes hors règle et de l’évolution clinique.',
+      'Tenir compte des signes hors règle et réévaluer en cas de persistance ou d’aggravation des symptômes.',
   };
 }
 

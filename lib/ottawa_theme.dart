@@ -45,6 +45,7 @@ ThemeData ottawaTheme(Brightness brightness) {
   return ThemeData(
     colorScheme: scheme,
     fontFamily: 'Inter',
+    visualDensity: VisualDensity.standard,
     splashFactory: InkRipple.splashFactory,
     scaffoldBackgroundColor: background,
     appBarTheme: AppBarTheme(

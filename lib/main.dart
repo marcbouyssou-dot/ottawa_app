@@ -199,6 +199,16 @@ class _OttawaPageState extends State<OttawaPage> {
                 padding: const pw.EdgeInsets.only(bottom: 10),
                 child: pw.Text(section),
               ),
+            pw.UrlLink(
+              destination: snapshot.source,
+              child: pw.Text(
+                snapshot.sourceTitle,
+                style: const pw.TextStyle(
+                  color: PdfColors.blue800,
+                  decoration: pw.TextDecoration.underline,
+                ),
+              ),
+            ),
           ],
         ),
       );
