@@ -1,81 +1,33 @@
-// Keep Material compatible with the existing Flutter project.
+// Keep the framework’s Material imports during the Ottawa V2 update.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import 'ottawa_rules.dart';
+import 'ottawa_theme.dart';
 
 const ottawaLogoAsset = 'web/icons/ottawa-512.png';
 
-const _brandGradient = LinearGradient(
-  begin: Alignment.topLeft,
-  end: Alignment.bottomRight,
-  colors: [Color(0xFF0F2145), Color(0xFF174E9A)],
-);
-const _navy = Color(0xFF142C56);
-const _blue = Color(0xFF174E9A);
-const _muted = Color(0xFF435773);
-const _border = Color(0xFFDAE4F1);
+class OttawaLogo extends StatelessWidget {
+  const OttawaLogo({super.key, required this.size});
 
-// Each summary keeps the decision-relevant wording; the info button opens the
-// complete original wording and clinical examination instructions.
-const compactLabels = <Zone, List<String>>{
-  Zone.cheville: [
-    'Douleur dans la zone malléolaire',
-    'Malléole latérale : douleur osseuse à la pointe ou au bord postérieur des 6 cm distaux',
-    'Malléole médiale : douleur osseuse à la pointe ou au bord postérieur des 6 cm distaux',
-    '4 pas en charge impossibles après le traumatisme ET à l’examen',
-  ],
-  Zone.pied: [
-    'Douleur dans la zone du médio-pied',
-    'Douleur osseuse à la base du 5e métatarsien',
-    'Douleur osseuse sur le naviculaire',
-    '4 pas en charge impossibles après le traumatisme ET à l’examen',
-  ],
-  Zone.genou: [
-    'Âge de 55 ans ou plus',
-    'Douleur osseuse isolée de la patella',
-    'Douleur de la tête de la fibula',
-    'Flexion du genou impossible à 90°',
-    '4 pas en charge impossibles après le traumatisme ET à l’examen',
-  ],
-};
-
-class _LogoTile extends StatelessWidget {
-  const _LogoTile({
-    super.key,
-    required this.size,
-    required this.radius,
-    this.raised = false,
-  });
-  final double size, radius;
-  final bool raised;
+  final double size;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(radius),
-      color: const Color(0xFFFCFCFC),
-      border: raised ? null : Border.all(color: _border),
-      boxShadow: raised
-          ? const [
-              BoxShadow(
-                color: Color(0x33213051),
-                blurRadius: 28,
-                offset: Offset(0, 10),
-              ),
-            ]
-          : null,
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(size * .24),
+    child: Image.asset(
+      ottawaLogoAsset,
+      width: size,
+      height: size,
+      excludeFromSemantics: true,
     ),
-    clipBehavior: Clip.antiAlias,
-    child: Image.asset(ottawaLogoAsset, excludeFromSemantics: true),
   );
 }
 
 class OttawaHeader extends StatelessWidget implements PreferredSizeWidget {
-  const OttawaHeader({super.key, this.subtitle = 'Examen guidé', this.onMore});
-  final String subtitle;
+  const OttawaHeader({super.key, this.subtitle, this.onMore});
+
+  final String? subtitle;
   final VoidCallback? onMore;
 
   @override
@@ -83,315 +35,120 @@ class OttawaHeader extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) => AppBar(
-    backgroundColor: Colors.white,
-    surfaceTintColor: Colors.transparent,
     centerTitle: false,
-    automaticallyImplyLeading: onMore == null,
-    titleSpacing: onMore == null ? 0 : 16,
     title: Row(
       children: [
-        const _LogoTile(
-          key: ValueKey('ottawa-header-logo'),
-          size: 42,
-          radius: 11,
-        ),
-        const SizedBox(width: 11),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'Ottawa',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: _navy,
-                  fontSize: 20,
-                  height: 1.15,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              Text(
-                subtitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: _muted,
-                  fontSize: 11,
-                  height: 1.15,
-                ),
-              ),
-            ],
+        const OttawaLogo(key: ValueKey('ottawa-header-logo'), size: 36),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            subtitle ?? 'Ottawa',
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+            overflow: TextOverflow.ellipsis,
           ),
         ),
       ],
     ),
     actions: [
       if (onMore != null)
-        TextButton.icon(
+        IconButton(
+          tooltip: 'À propos',
           onPressed: onMore,
-          icon: const Icon(Icons.more_horiz),
-          label: const Text('Plus'),
+          icon: const Icon(Icons.info_outline),
         ),
       const SizedBox(width: 8),
     ],
   );
 }
 
-class OttawaSplash extends StatelessWidget {
-  const OttawaSplash({super.key, required this.onContinue});
-  final VoidCallback onContinue;
+class OttawaHome extends StatelessWidget {
+  const OttawaHome({super.key, required this.onStart, required this.onMore});
+
+  final VoidCallback onStart;
+  final VoidCallback onMore;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: const Color(0xFF0F2145),
-    body: DecoratedBox(
-      decoration: const BoxDecoration(gradient: _brandGradient),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          const CustomPaint(painter: _BrandLines()),
-          SafeArea(
-            child: Center(
-              child: TextButton(
-                onPressed: onContinue,
-                style: TextButton.styleFrom(
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.all(16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(26),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    return ColoredBox(
+      color: theme.scaffoldBackgroundColor,
+      child: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    // Fond Fragilité, avec les surfaces sombres Mes Km.
+                    colors: dark
+                        ? [const Color(0xFF1A1D23), const Color(0xFF242832)]
+                        : [const Color(0xFFF5FAFF), const Color(0xFFE6F2FA)],
                   ),
+                  borderRadius: BorderRadius.circular(28),
+                  border: Border.all(color: theme.colorScheme.outlineVariant),
                 ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      height: 144,
-                      width: 144,
-                      decoration: BoxDecoration(
-                        color: const Color(0x147BAAFF),
-                        borderRadius: BorderRadius.circular(36),
-                        border: Border.all(color: const Color(0x4489B5FF)),
+                child: Padding(
+                  padding: const EdgeInsets.all(32),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Align(child: OttawaLogo(size: 88)),
+                      const SizedBox(height: 16),
+                      Text(
+                        'Ottawa',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                      alignment: Alignment.center,
-                      child: const _LogoTile(
-                        size: 116,
-                        radius: 26,
-                        raised: true,
-                      ),
-                    ),
-                    const SizedBox(height: 17),
-                    const Text(
-                      'Ottawa',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 44,
-                        height: 1.1,
-                      ),
-                    ),
-                    const SizedBox(height: 9),
-                    const Text(
-                      'Aide à l’orientation après un traumatisme',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 14, color: Color(0xFFDAE8FF)),
-                    ),
-                    const SizedBox(height: 17),
-                    Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(26),
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 12,
-                      ),
-                      child: const Text(
-                        'Ouvrir Ottawa',
-                        style: TextStyle(
-                          color: _navy,
+                      const SizedBox(height: 8),
+                      Text(
+                        "Évaluer avant d'orienter",
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.headlineMedium?.copyWith(
+                          color: theme.colorScheme.onSurface,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 12),
+                      Text(
+                        'Cheville, médio-pied et genou',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      FilledButton(
+                        onPressed: onStart,
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 56),
+                        ),
+                        child: const Text('Commencer un examen'),
+                      ),
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: onMore,
+                        child: const Text('À propos'),
+                      ),
+                      Text(
+                        'Recette · Données fictives uniquement',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-class _BrandLines extends CustomPainter {
-  const _BrandLines({this.hero = false});
-  final bool hero;
-  @override
-  void paint(Canvas canvas, Size size) {
-    final lines = Paint()
-      ..style = PaintingStyle.stroke
-      ..color = const Color(0x2785B6FF)
-      ..strokeWidth = 1;
-    final center = Offset(size.width * .94, size.height * (hero ? .1 : .15));
-    final basis = size.shortestSide * (hero ? .65 : .26);
-    for (var i = 0; i < 4; i++) {
-      canvas.drawCircle(center, basis * (1 + i * .30), lines);
-    }
-    if (!hero) {
-      lines.color = const Color(0x1B85B6FF);
-      final lower = Offset(size.width * .05, size.height * .92);
-      for (var i = 0; i < 3; i++) {
-        canvas.drawCircle(lower, basis * (1.05 + i * .35), lines);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _BrandLines oldDelegate) =>
-      oldDelegate.hero != hero;
-}
-
-class OttawaHero extends StatelessWidget {
-  const OttawaHero({super.key});
-  @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(26),
-    child: DecoratedBox(
-      decoration: const BoxDecoration(gradient: _brandGradient),
-      child: const CustomPaint(
-        painter: _BrandLines(hero: true),
-        child: Padding(
-          padding: EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'CHEVILLE · PIED · GENOU',
-                style: TextStyle(
-                  color: Color(0xFFCEE0FF),
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: .8,
-                ),
-              ),
-              SizedBox(height: 9),
-              Text(
-                'Évaluer avant d’orienter',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 26,
-                  height: 1.12,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              SizedBox(height: 10),
-              Text(
-                'Traumatisme aigu · Aide à l’orientation',
-                style: TextStyle(color: Color(0xFFE0EAFF), fontSize: 11),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-class ScreenHeading extends StatelessWidget {
-  const ScreenHeading({
-    super.key,
-    required this.kicker,
-    required this.title,
-    required this.subtitle,
-  });
-  final String kicker, title, subtitle;
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(
-        kicker,
-        style: const TextStyle(
-          color: _blue,
-          fontSize: 11,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 1,
-        ),
-      ),
-      const SizedBox(height: 4),
-      Text(
-        title,
-        style: const TextStyle(
-          color: _navy,
-          fontSize: 23,
-          height: 1.12,
-          fontWeight: FontWeight.w800,
-        ),
-      ),
-      const SizedBox(height: 3),
-      Text(subtitle, style: const TextStyle(color: _muted, fontSize: 13)),
-    ],
-  );
-}
-
-class ZoneTile extends StatelessWidget {
-  const ZoneTile({super.key, required this.zone, required this.onTap});
-  final Zone zone;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) {
-    final sub = switch (zone) {
-      Zone.cheville => 'Zone malléolaire',
-      Zone.pied => 'Médio-pied',
-      Zone.genou => 'Traumatisme du genou',
-    };
-    return Material(
-      color: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(19),
-        side: const BorderSide(color: _border),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            children: [
-              Container(
-                height: 43,
-                width: 43,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEAF2FF),
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                padding: const EdgeInsets.all(9),
-                child: CustomPaint(painter: _ZoneSymbol(zone)),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      zone.label,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        color: _navy,
-                        fontSize: 17,
-                      ),
-                    ),
-                    Text(
-                      sub,
-                      style: const TextStyle(color: _muted, fontSize: 12),
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(Icons.chevron_right, color: _blue, size: 20),
-            ],
           ),
         ),
       ),
@@ -399,15 +156,66 @@ class ZoneTile extends StatelessWidget {
   }
 }
 
-class _ZoneSymbol extends CustomPainter {
-  _ZoneSymbol(this.zone);
+class ZoneTile extends StatelessWidget {
+  const ZoneTile({
+    super.key,
+    required this.zone,
+    required this.selected,
+    required this.onTap,
+  });
+
   final Zone zone;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final description = switch (zone) {
+      Zone.cheville => 'Zone malléolaire',
+      Zone.pied => 'Médio-pied',
+      Zone.genou => 'Traumatisme du genou',
+    };
+    return Semantics(
+      selected: selected,
+      child: Card(
+        color: selected ? colors.primaryContainer : colors.surface,
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          leading: SizedBox.square(
+            dimension: 32,
+            child: CustomPaint(
+              painter: _ZoneSymbol(
+                zone,
+                selected ? colors.onPrimaryContainer : colors.primary,
+              ),
+            ),
+          ),
+          title: Text(
+            zone.label,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          subtitle: Text(description),
+          trailing: Icon(
+            selected ? Icons.keyboard_arrow_down : Icons.chevron_right,
+          ),
+          onTap: onTap,
+        ),
+      ),
+    );
+  }
+}
+
+class _ZoneSymbol extends CustomPainter {
+  _ZoneSymbol(this.zone, this.color);
+  final Zone zone;
+  final Color color;
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
     canvas.scale(size.width / 24, size.height / 24);
     final line = Paint()
-      ..color = _blue
+      ..color = color
       ..strokeWidth = 1.65
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
@@ -431,7 +239,7 @@ class _ZoneSymbol extends CustomPainter {
         path.cubicTo(3, 6, 10, 4, 15, 6);
         path.cubicTo(21, 8, 15, 13, 14, 18);
         path.quadraticBezierTo(13, 23, 9, 21);
-        final toes = Paint()..color = _blue;
+        final toes = Paint()..color = color;
         for (final (center, radius) in const [
           (Offset(5.5, 6.2), .85),
           (Offset(7.5, 4), .95),
@@ -458,79 +266,30 @@ class _ZoneSymbol extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _ZoneSymbol oldDelegate) =>
-      oldDelegate.zone != zone;
-}
-
-class OttawaStages extends StatelessWidget {
-  const OttawaStages({super.key, required this.active});
-  final int active;
-  @override
-  Widget build(BuildContext context) {
-    const labels = ['Examen', 'Synthèse'];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            for (var i = 0; i < labels.length; i++)
-              Expanded(
-                child: Container(
-                  margin: EdgeInsets.only(
-                    right: i == labels.length - 1 ? 0 : 6,
-                  ),
-                  padding: const EdgeInsets.symmetric(vertical: 5),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(20),
-                    color: (active == 2 && i == 0) || (active >= 3 && i == 1)
-                        ? const Color(0xFFDAE9FF)
-                        : const Color(0xFFE7EEF8),
-                  ),
-                  child: Text(
-                    labels[i],
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: _navy,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        const Text(
-          'Version de validation · Sans données patient',
-          style: TextStyle(color: _muted, fontSize: 10),
-        ),
-      ],
-    );
-  }
+      oldDelegate.zone != zone || oldDelegate.color != color;
 }
 
 class AssessmentPanel extends StatelessWidget {
-  const AssessmentPanel({
-    super.key,
-    required this.children,
-    this.compact = false,
-  });
+  const AssessmentPanel({super.key, required this.children});
+
   final List<Widget> children;
-  final bool compact;
+
   @override
-  Widget build(BuildContext context) => Container(
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(19),
-      border: Border.all(color: _border),
-    ),
-    padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 14),
-    child: Column(
-      children: [
-        for (var i = 0; i < children.length; i++) ...[
-          if (i > 0) const Divider(height: 1, color: _border),
-          children[i],
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Column(
+        children: [
+          for (var index = 0; index < children.length; index++) ...[
+            if (index > 0)
+              Divider(
+                height: 1,
+                color: Theme.of(context).colorScheme.outlineVariant,
+              ),
+            children[index],
+          ],
         ],
-      ],
+      ),
     ),
   );
 }
@@ -541,106 +300,90 @@ class CheckRow extends StatelessWidget {
     required this.title,
     required this.value,
     required this.onChange,
-    required this.onGuide,
-    this.detail,
-    this.compact = false,
+    this.onGuide,
   });
+
   final String title;
-  final String? detail;
   final Answer? value;
   final ValueChanged<Answer> onChange;
-  final VoidCallback onGuide;
-  final bool compact;
+  final VoidCallback? onGuide;
 
   @override
   Widget build(BuildContext context) {
-    final question = Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: TextStyle(
-                  color: _navy,
-                  fontSize: compact ? 13 : 15,
-                  height: 1.15,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              if (detail != null) ...[
-                const SizedBox(height: 4),
-                Text(
-                  detail!,
-                  style: const TextStyle(color: _muted, fontSize: 12),
-                ),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(width: 4),
-        IconButton(
-          tooltip: 'Repère : $title',
-          constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-          padding: EdgeInsets.zero,
-          iconSize: 19,
-          onPressed: onGuide,
-          icon: const Icon(Icons.info_outline, color: _blue),
-        ),
-      ],
+    final colors = Theme.of(context).colorScheme;
+    final question = Text(
+      title,
+      style: const TextStyle(
+        fontSize: 14,
+        height: 1.16,
+        fontWeight: FontWeight.w600,
+      ),
     );
+    final help = onGuide == null
+        ? null
+        : IconButton(
+            tooltip: 'Repère : $title',
+            onPressed: onGuide,
+            icon: Icon(Icons.info_outline, size: 18, color: colors.primary),
+            padding: EdgeInsets.zero,
+          );
     final buttons = Wrap(
-      spacing: 5,
-      runSpacing: 1,
+      spacing: 4,
       children: [
-        for (final a in Answer.values)
+        for (final answer in Answer.values)
           Semantics(
-            selected: value == a,
-            child: OutlinedButton(
-              onPressed: () => onChange(a),
-              style: OutlinedButton.styleFrom(
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                minimumSize: const Size(46, 44),
-                visualDensity: VisualDensity.standard,
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                foregroundColor: value == a ? Colors.white : _navy,
-                backgroundColor: value == a ? _blue : const Color(0xFFF6F9FF),
-                side: BorderSide(color: value == a ? _blue : _border),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(9),
+            selected: value == answer,
+            child: Tooltip(
+              message: answer.label,
+              child: OutlinedButton(
+                onPressed: () => onChange(answer),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(touchHeight, touchHeight),
+                  padding: const EdgeInsets.symmetric(horizontal: 5),
+                  foregroundColor: value == answer
+                      ? colors.onPrimary
+                      : colors.onSurface,
+                  backgroundColor: value == answer
+                      ? colors.primary
+                      : colors.surface,
+                  side: BorderSide(
+                    color: value == answer ? colors.primary : colors.outline,
+                  ),
                 ),
-              ),
-              child: Text(
-                switch (a) {
-                  Answer.oui => 'Oui',
-                  Answer.non => 'Non',
-                  Answer.nonEvalue => 'Non évalué',
-                },
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
+                child: Text(answer == Answer.nonEvalue ? '?' : answer.label),
               ),
             ),
           ),
       ],
     );
     return Padding(
-      padding: EdgeInsets.symmetric(vertical: compact ? 4 : 9),
+      padding: const EdgeInsets.symmetric(horizontal: 4),
       child: LayoutBuilder(
-        builder: (context, box) => box.maxWidth >= 535
-            ? Row(
-                children: [
-                  Expanded(child: question),
-                  const SizedBox(width: 12),
-                  buttons,
-                ],
-              )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [question, buttons],
-              ),
+        builder: (context, box) {
+          final largeText = MediaQuery.textScalerOf(context).scale(14) > 17;
+          if (box.maxWidth < 315 || largeText) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: question),
+                    ?help,
+                  ],
+                ),
+                buttons,
+              ],
+            );
+          }
+          return Row(
+            children: [
+              Expanded(child: question),
+              ?help,
+              const SizedBox(width: 4),
+              buttons,
+            ],
+          );
+        },
       ),
     );
   }

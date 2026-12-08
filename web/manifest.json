@@ -3,10 +3,9 @@
   "short_name": "Ottawa",
   "start_url": ".",
   "display": "standalone",
-  "background_color": "#174e9a",
-  "theme_color": "#174e9a",
+  "background_color": "#FBFCFE",
+  "theme_color": "#FBFCFE",
   "description": "Règles d’Ottawa",
-  "orientation": "portrait-primary",
   "prefer_related_applications": false,
   "icons": [
     {

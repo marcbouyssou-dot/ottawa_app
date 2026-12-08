@@ -8,4 +8,4 @@ fi
 export PATH="$cache/bin:$PATH"
 export FLUTTER_SUPPRESS_ANALYTICS=true
 flutter pub get
-flutter build web --release
+bash scripts/build-web.sh

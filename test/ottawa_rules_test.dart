@@ -13,6 +13,9 @@ void main() {
       expect(walkingCriterion(y, u), u);
       expect(walkingCriterion(u, y), u);
       expect(walkingCriterion(y, null), isNull);
+      expect(walkingCriterion(n, null), n);
+      expect(walkingCriterion(u, n), n);
+      expect(walkingCriterion(null, n), n);
     },
   );
   test(
@@ -45,12 +48,17 @@ void main() {
       final no = [n, n, n, n];
       expect(evaluate(Zone.cheville, null, n, no), Outcome.examenIncomplet);
       expect(
-        evaluate(Zone.cheville, y, n, [y, y, null, u]),
+        evaluate(Zone.cheville, y, n, [y, n, null, u]),
         Outcome.examenIncomplet,
       );
       expect(evaluate(Zone.cheville, y, u, no), Outcome.examenIncomplet);
       expect(evaluate(Zone.pied, n, n, no), Outcome.horsCadre);
       expect(evaluate(Zone.pied, n, y, no), Outcome.avisPrioritaire);
+      expect(evaluate(Zone.pied, n, null, no), Outcome.examenIncomplet);
+      expect(
+        evaluate(Zone.pied, y, n, [null, y, y, y]),
+        Outcome.examenIncomplet,
+      );
     },
   );
   test('352 combinaisons binaires et partielles', () {
@@ -72,10 +80,14 @@ void main() {
         count++;
         for (var j = 0; j < length; j++) {
           final withUnknown = [...answers]..[j] = Answer.nonEvalue;
-          if (evaluate(zone, Answer.oui, Answer.non, withUnknown) !=
-              Outcome.examenIncomplet) {
-            throw StateError('${zone.label} non évalué $mask/$j');
-          }
+          final ifYes = evaluate(zone, y, n, [...answers]..[j] = y);
+          final ifNo = evaluate(zone, y, n, [...answers]..[j] = n);
+          final partial = evaluate(zone, y, n, withUnknown);
+          final locationUnknown = zone != Zone.genou && j == 0;
+          expect(
+            partial,
+            !locationUnknown && ifYes == ifNo ? ifYes : Outcome.examenIncomplet,
+          );
           count++;
         }
       }

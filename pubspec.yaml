@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.1.0-dev.7+8
+version: 2.0.0-rc.1+9
 
 environment:
   sdk: ^3.11.5
@@ -81,21 +81,12 @@ flutter:
   # list giving the asset and other descriptors for the font. For
   # example:
   fonts:
-    - family: Noto Ottawa
+    - family: Inter
       fonts:
-        - asset: design/fonts/NotoSans-Regular.ttf
-        - asset: design/fonts/NotoSans-Bold.ttf
+        - asset: design/fonts/Inter-Regular.ttf
+        - asset: design/fonts/Inter-SemiBold.ttf
+          weight: 600
+        - asset: design/fonts/Inter-Bold.ttf
           weight: 700
-  #   - family: Schyler
-  #     fonts:
-  #       - asset: fonts/Schyler-Regular.ttf
-  #       - asset: fonts/Schyler-Italic.ttf
-  #         style: italic
-  #   - family: Trajan Pro
-  #     fonts:
-  #       - asset: fonts/TrajanPro.ttf
-  #       - asset: fonts/TrajanPro_Bold.ttf
-  #         weight: 700
-  #
-  # For details regarding fonts from package dependencies,
-  # see https://flutter.dev/to/font-from-package
+        - asset: design/fonts/Inter-ExtraBold.ttf
+          weight: 800

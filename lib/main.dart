@@ -1,4 +1,4 @@
-// Keep the existing Flutter Material stack for this isolated prototype.
+// Keep the framework’s Material imports during the Ottawa V2 update.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,281 +6,116 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
-import 'ottawa_rules.dart';
 import 'ottawa_report.dart';
+import 'ottawa_rules.dart';
+import 'ottawa_theme.dart';
 import 'ottawa_ux.dart';
 
 void main() => runApp(const OttawaApp());
 
-const blue = Color(0xFF174E9A);
-const ink = Color(0xFF14263D);
 const mssante =
     'https://esante.gouv.fr/produits-services/echange-donnees-sante/mssante';
 const authorCredit = 'Création : Marc Bouyssou (MB)';
-const logoPath = ottawaLogoAsset;
+
+enum Step { accueil, territoire, examen, synthese }
 
 class OttawaApp extends StatelessWidget {
   const OttawaApp({super.key});
+
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'Ottawa',
     debugShowCheckedModeBanner: false,
-    theme: ThemeData(
-      fontFamily: 'Noto Ottawa',
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: blue,
-      ).copyWith(primary: blue, onPrimary: Colors.white),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
-      ),
-      scaffoldBackgroundColor: const Color(0xFFF0F5FC),
-      inputDecorationTheme: const InputDecorationTheme(
-        border: OutlineInputBorder(),
-      ),
-    ),
+    theme: ottawaTheme(Brightness.light),
+    darkTheme: ottawaTheme(Brightness.dark),
     home: const OttawaPage(),
   );
 }
 
 class OttawaPage extends StatefulWidget {
   const OttawaPage({super.key});
+
   @override
   State<OttawaPage> createState() => _OttawaPageState();
 }
 
 class _OttawaPageState extends State<OttawaPage> {
-  int step = 0;
-  bool opening = true;
-  static const int resultStep = 3;
-  int get lastStep => resultStep + 2;
+  Step step = Step.accueil;
+  Zone? selectedZone;
+  Zone zone = Zone.cheville;
+  String side = '';
+  Answer? scope, alert, walkAtInjury, walkAtExam;
+  bool showContext = true;
+  bool showPrescription = false;
+  bool exporting = false;
+  List<Answer?> answers = List.filled(items[Zone.cheville]!.length, null);
+
+  final exams = TextEditingController();
+  final rehab = TextEditingController();
+  final equipment = TextEditingController();
+  final prescription = TextEditingController();
+  final notes = TextEditingController();
   final scroll = ScrollController();
 
-  Zone zone = Zone.cheville;
-  Answer? scope, alert, walkAtInjury, walkAtExam;
-  Zone? selectedZone;
-  bool showContext = true;
-  List<Answer?> answers = List.filled(items[Zone.cheville]!.length, null);
-  bool exporting = false;
-  String side = 'Non renseigné';
-  final patient = TextEditingController(text: 'Camille Démo');
-  final kine = TextEditingController(text: 'Kiné Démo');
-  final doctor = TextEditingController(text: 'Dr Démo');
-  final notes = TextEditingController();
-  final diagnosis = TextEditingController();
+  List<TextEditingController> get fields => [
+    exams,
+    rehab,
+    equipment,
+    prescription,
+    notes,
+  ];
+  bool get canExamine => scope == Answer.oui && alert == Answer.non;
 
-  Outcome get outcome => evaluate(zone, scope, alert, answers);
-  int get positiveCount =>
-      criteriaOnly(zone, answers).where((a) => a == Answer.oui).length;
-  int get criteriaCount => criteriaOnly(zone, answers).length;
-  int get recordedCount =>
-      answers.where((a) => a == Answer.oui || a == Answer.non).length;
-  String get tally => '$positiveCount / $criteriaCount critères positifs';
-  bool get assessmentReady => outcome != Outcome.examenIncomplet;
+  OttawaReport get report => OttawaReport(
+    zone: zone,
+    side: side,
+    scope: scope,
+    alert: alert,
+    answers: answers,
+    walkAtInjury: walkAtInjury,
+    walkAtExam: walkAtExam,
+    proposals: (
+      exams: exams.text.trim(),
+      rehab: rehab.text.trim(),
+      equipment: equipment.text.trim(),
+    ),
+    prescription: showPrescription ? prescription.text.trim() : '',
+    notes: notes.text.trim(),
+    date: DateTime.now(),
+  );
 
   @override
   void dispose() {
     scroll.dispose();
-    for (final c in [patient, kine, doctor, notes, diagnosis]) {
-      c.dispose();
+    for (final field in fields) {
+      field.dispose();
     }
     super.dispose();
   }
 
-  String answerLabel(Answer? value) => switch (value) {
-    Answer.oui => 'Oui',
-    Answer.non => 'Non',
-    Answer.nonEvalue => 'Non évalué',
-    null => 'Non renseigné',
-  };
-
-  String sourceFor(Zone zone) => zone == Zone.genou
-      ? 'HAS, genou (2022)'
-      : 'Ottawa : Stiell et al. (1993) ; HAS, cheville (2025)';
-
-  Future<void> export() async {
-    if (exporting) return;
-    if (side == 'Non renseigné') {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Renseigne le côté avant de préparer le PDF.'),
-        ),
-      );
-      return;
-    }
-    setState(() => exporting = true);
-    try {
-      final report = OttawaReport(
-        zone: zone,
-        side: side,
-        scope: scope,
-        alert: alert,
-        answers: answers,
-        walkAtInjury: walkAtInjury,
-        walkAtExam: walkAtExam,
-        patient: patient.text,
-        kine: kine.text,
-        doctor: doctor.text,
-        diagnosis: diagnosis.text.trim(),
-        notes: notes.text.trim(),
-        date: DateTime.now(),
-      );
-      final result = report.outcome;
-      final exportTally = tally;
-      final doc = pw.Document(
-        theme: pw.ThemeData.withFont(
-          base: pw.Font.ttf(
-            await rootBundle.load('design/fonts/NotoSans-Regular.ttf'),
-          ),
-          bold: pw.Font.ttf(
-            await rootBundle.load('design/fonts/NotoSans-Bold.ttf'),
-          ),
-        ),
-      );
-      final logoBytes = (await rootBundle.load(logoPath)).buffer.asUint8List();
-      doc.addPage(
-        pw.MultiPage(
-          pageFormat: PdfPageFormat.a4,
-          build: (_) => [
-            pw.Row(
-              children: [
-                pw.Image(pw.MemoryImage(logoBytes), width: 52, height: 52),
-                pw.SizedBox(width: 12),
-                pw.Text(
-                  'Ottawa | Évaluation fictive',
-                  style: pw.TextStyle(
-                    fontSize: 20,
-                    fontWeight: pw.FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-            pw.Divider(),
-            pw.Text('DÉMONSTRATION - Aucun usage clinique'),
-            pw.SizedBox(height: 10),
-            pw.Text(
-              'Date : ${report.date.toLocal().toIso8601String().substring(0, 10)}',
-            ),
-            pw.Text('Patient fictif : ${report.patient}'),
-            pw.Text('Kinésithérapeute fictif : ${report.kine}'),
-            pw.Text(
-              'Médecin destinataire fictif : ${report.doctor.isEmpty ? "Non renseigné" : report.doctor}',
-            ),
-            pw.Text('Zone : ${report.zone.label}   |   Côté : ${report.side}'),
-            pw.SizedBox(height: 12),
-            pw.Text('Règle applicable : ${answerLabel(report.scope)}'),
-            pw.Text(
-              'Situation relevant d’un avis prioritaire : ${answerLabel(report.alert)}',
-            ),
-            for (var i = 0; i < report.answers.length; i++)
-              pw.Padding(
-                padding: const pw.EdgeInsets.only(top: 5),
-                child: pw.Text(
-                  '${items[report.zone]![i]} : ${answerLabel(report.answers[i])}',
-                ),
-              ),
-            pw.Text(
-              'Quatre pas impossibles juste après : ${answerLabel(report.walkAtInjury)}',
-            ),
-            pw.Text(
-              'Quatre pas impossibles à l’examen : ${answerLabel(report.walkAtExam)}',
-            ),
-            pw.SizedBox(height: 12),
-            pw.Text(
-              result.label,
-              style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
-            ),
-            pw.Text(
-              recommendation(report.zone, result),
-              style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
-            ),
-            pw.Text(result.detail),
-            pw.Text('$exportTally — repère de saisie, pas un seuil.'),
-            pw.SizedBox(height: 8),
-            pw.Text(
-              'Conclusion kinésithérapique du professionnel : ${report.diagnosis.isEmpty ? "Non renseignée" : report.diagnosis}',
-            ),
-            if (report.notes.isNotEmpty)
-              pw.Text('Observation fictive : ${report.notes}'),
-            pw.SizedBox(height: 12),
-            pw.Text(sourceFor(report.zone)),
-            pw.Text(
-              report.zone == Zone.genou ? hasKnee : hasAnkle,
-              style: const pw.TextStyle(fontSize: 9),
-            ),
-            pw.Text(authorCredit),
-            pw.Text(
-              'La règle ne pose pas de diagnostic et ne vaut pas prescription.',
-            ),
-          ],
-        ),
-      );
-      await Printing.sharePdf(
-        bytes: await doc.save(),
-        filename: 'Ottawa-demonstration.pdf',
-      );
-    } on Exception {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Le PDF n’a pas pu être préparé.')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => exporting = false);
-    }
-  }
-
-  Widget section(String title, List<Widget> children) => Card(
-    elevation: 0,
-    color: Colors.white,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-    margin: const EdgeInsets.only(bottom: 14),
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontWeight: FontWeight.w800,
-              fontSize: 19,
-              color: ink,
-            ),
-          ),
-          const SizedBox(height: 16),
-          ...children,
-        ],
-      ),
-    ),
-  );
-
-  Widget field(
-    TextEditingController controller,
-    String label, {
-    int lines = 1,
-  }) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
-    child: TextField(
-      controller: controller,
-      maxLines: lines,
-      maxLength: lines == 1 ? 80 : 300,
-      decoration: InputDecoration(labelText: label, counterText: ''),
-    ),
-  );
-
-  void copy(String value, String name) async {
-    await Clipboard.setData(ClipboardData(text: value));
-    if (mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('$name copié')));
-    }
-  }
-
-  void go(int next) {
+  void navigate(Step next) {
     FocusManager.instance.primaryFocus?.unfocus();
     if (scroll.hasClients) scroll.jumpTo(0);
     setState(() => step = next);
+  }
+
+  void resetExam() {
+    scope = alert = walkAtInjury = walkAtExam = null;
+    showContext = true;
+    showPrescription = false;
+    answers = List.filled(items[zone]!.length, null);
+    for (final field in fields) {
+      field.clear();
+    }
+  }
+
+  void openExam(Zone value, String lateralite) {
+    if (zone != value || side != lateralite) {
+      zone = value;
+      side = lateralite;
+      resetExam();
+    }
+    navigate(Step.examen);
   }
 
   Future<void> startOver() async {
@@ -304,22 +139,114 @@ class _OttawaPageState extends State<OttawaPage> {
       ),
     );
     if (!mounted || confirmed != true) return;
-    if (scroll.hasClients) scroll.jumpTo(0);
-    setState(() {
-      step = 0;
-      zone = Zone.cheville;
-      side = 'Non renseigné';
-      scope = alert = walkAtInjury = walkAtExam = null;
-      showContext = true;
-      answers = List.filled(items[zone]!.length, null);
-      selectedZone = null;
-      patient.text = 'Camille Démo';
-      kine.text = 'Kiné Démo';
-      doctor.text = 'Dr Démo';
-      diagnosis.clear();
-      notes.clear();
-    });
+    selectedZone = null;
+    side = '';
+    resetExam();
+    navigate(Step.territoire);
   }
+
+  void notify(String message) => ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text(message)));
+
+  Future<void> copy(String value, String name) async {
+    try {
+      await Clipboard.setData(ClipboardData(text: value));
+      if (mounted) notify('$name copié');
+    } on Exception {
+      if (mounted) details('Copie manuelle', value, selectable: true);
+    }
+  }
+
+  Future<void> export() async {
+    if (exporting) return;
+    final snapshot = report;
+    setState(() => exporting = true);
+    try {
+      final doc = pw.Document(
+        theme: pw.ThemeData.withFont(
+          base: pw.Font.ttf(
+            await rootBundle.load('design/fonts/NotoSans-Regular.ttf'),
+          ),
+          bold: pw.Font.ttf(
+            await rootBundle.load('design/fonts/NotoSans-Bold.ttf'),
+          ),
+        ),
+      );
+      final logoBytes = (await rootBundle.load(
+        ottawaLogoAsset,
+      )).buffer.asUint8List();
+      doc.addPage(
+        pw.MultiPage(
+          pageFormat: PdfPageFormat.a4,
+          build: (_) => [
+            pw.Row(
+              children: [
+                pw.Image(pw.MemoryImage(logoBytes), width: 52, height: 52),
+                pw.SizedBox(width: 12),
+                pw.Text(
+                  'Ottawa · Synthèse',
+                  style: pw.TextStyle(
+                    fontSize: 20,
+                    fontWeight: pw.FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+            pw.Divider(),
+            for (final section in snapshot.sections)
+              pw.Padding(
+                padding: const pw.EdgeInsets.only(bottom: 10),
+                child: pw.Text(section),
+              ),
+          ],
+        ),
+      );
+      final success = await Printing.sharePdf(
+        bytes: await doc.save(),
+        filename: 'Ottawa-synthese.pdf',
+      );
+      if (!success && mounted) notify('Le PDF n’a pas été enregistré.');
+    } on Exception {
+      if (mounted) notify('Le PDF n’a pas pu être préparé.');
+    } finally {
+      if (mounted) setState(() => exporting = false);
+    }
+  }
+
+  void details(String title, String body, {bool selectable = false}) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: Text(title),
+        content: selectable ? SelectableText(body) : Text(body),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Fermer'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget section(String title, List<Widget> children) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(panelPadding),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 12),
+          ...children,
+        ],
+      ),
+    ),
+  );
 
   void more() {
     Navigator.of(context).push(
@@ -331,45 +258,31 @@ class _OttawaPageState extends State<OttawaPage> {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 620),
                 child: ListView(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(panelPadding),
                   children: [
-                    section('Mentions légales et crédits', const [
-                      Text(
-                        authorCredit,
-                        style: TextStyle(fontWeight: FontWeight.w700),
-                      ),
+                    section('Recette Ottawa', const [
+                      Text(authorCredit),
                       SizedBox(height: 8),
                       Text(
-                        '© 2026 Marc Bouyssou. Droits réservés sur les éléments originaux de l’application, hors contenus et composants de tiers. Les règles d’Ottawa et les références cliniques restent attribuées à leurs auteurs.',
-                      ),
-                      SizedBox(height: 8),
-                      Text(
-                        'Mentions de la version de démonstration. Les informations d’édition, d’hébergement et le contact devront être complétés avant diffusion clinique.',
+                        'Données fictives uniquement. La saisie reste en mémoire pendant la session. Le PDF et le presse-papiers sont gérés par l’appareil.',
                       ),
                     ]),
-                    section('Confidentialité', const [
-                      Text(
-                        'Données fictives uniquement. La saisie reste en mémoire pendant la session. L’application n’enregistre ni ne transmet de dossier. Si tu exportes un PDF, une copie peut être conservée sur ton appareil. Aucun service HDS n’est connecté.',
-                      ),
-                    ]),
+                    const SizedBox(height: 12),
                     section('Références cliniques', [
-                      const Text(
-                        'Ottawa aide à orienter. La règle ne pose pas de diagnostic et ne vaut pas prescription.',
-                      ),
-                      TextButton(
-                        onPressed: () => copy(hasAnkle, 'Lien HAS'),
-                        child: const Text('Copier la référence HAS : cheville'),
-                      ),
-                      TextButton(
-                        onPressed: () => copy(hasKnee, 'Lien HAS'),
-                        child: const Text('Copier la référence HAS : genou'),
-                      ),
-                      TextButton(
-                        onPressed: () => copy(ankleOriginal, 'Lien de l’étude'),
-                        child: const Text(
-                          'Copier l’étude originale : cheville et pied',
+                      for (final (label, url) in const [
+                        ('HAS · Cheville et pied', hasAnkleGuide),
+                        ('HAS · Genou', hasKneeGuide),
+                        ('Stiell et al. · Cheville et pied', ankleOriginal),
+                        ('Stiell et al. · Genou', kneeOriginal),
+                        (
+                          'OPS · Conditions cheville et pied',
+                          ankleScopeReference,
                         ),
-                      ),
+                      ])
+                        TextButton(
+                          onPressed: () => copy(url, 'Lien'),
+                          child: Text('Copier · $label'),
+                        ),
                     ]),
                   ],
                 ),
@@ -381,24 +294,61 @@ class _OttawaPageState extends State<OttawaPage> {
     );
   }
 
-  void openAssessment(Zone value, String selected) {
-    if (zone != value || side != selected) {
-      zone = value;
-      side = selected;
-      scope = alert = walkAtInjury = walkAtExam = null;
-      showContext = true;
-      answers = List.filled(items[zone]!.length, null);
-      diagnosis.clear();
-      notes.clear();
-    }
-    go(2);
-  }
+  Widget title(String text) => Text(
+    text,
+    style: Theme.of(
+      context,
+    ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+  );
+
+  Widget territory() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      title('Territoire et latéralité'),
+      const SizedBox(height: 8),
+      const Text('Sélectionnez une zone, puis le côté à examiner.'),
+      const SizedBox(height: 16),
+      for (final value in Zone.values) ...[
+        ZoneTile(
+          zone: value,
+          selected: selectedZone == value,
+          onTap: () => setState(
+            () => selectedZone = selectedZone == value ? null : value,
+          ),
+        ),
+        if (selectedZone == value)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              children: [
+                for (final (index, lateralite) in [
+                  'Gauche',
+                  'Droit',
+                ].indexed) ...[
+                  if (index > 0) const SizedBox(width: 8),
+                  Expanded(
+                    child: FilledButton.tonal(
+                      onPressed: () => openExam(value, lateralite),
+                      child: Text(lateralite),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        const SizedBox(height: 8),
+      ],
+      const Text(
+        'Si la cheville et le médio-pied sont douloureux, évaluez les deux territoires séparément.',
+      ),
+    ],
+  );
 
   void recordContext({Answer? applicable, Answer? priority}) {
     setState(() {
       scope = applicable ?? scope;
       alert = priority ?? alert;
-      if (scope == Answer.oui && alert == Answer.non) showContext = false;
+      if (canExamine) showContext = false;
     });
   }
 
@@ -410,22 +360,146 @@ class _OttawaPageState extends State<OttawaPage> {
     });
   }
 
-  void readDetails(String title, String body, {bool hasLink = false}) {
+  Widget assessmentContext() => AssessmentPanel(
+    children: [
+      ListTile(
+        dense: true,
+        minTileHeight: touchHeight,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+        title: Text(
+          canExamine && !showContext ? 'Cadre vérifié' : 'Avant les tests',
+        ),
+        trailing: Icon(showContext ? Icons.expand_less : Icons.expand_more),
+        onTap: () => setState(() => showContext = !showContext),
+      ),
+      if (showContext) ...[
+        CheckRow(
+          key: const ValueKey('alert'),
+          title: 'Autre motif d’orientation ou d’imagerie ?',
+          value: alert,
+          onChange: (value) => recordContext(priority: value),
+          onGuide: () =>
+              details('Orientation indépendante d’Ottawa', alertDetails(zone)),
+        ),
+        if (alert == Answer.non) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 10, 8, 2),
+            child: Text('${scopeSummary(zone)} ${scopeDetails(zone)}'),
+          ),
+          CheckRow(
+            key: const ValueKey('scope'),
+            title: 'Conditions remplies, sans exclusion ?',
+            value: scope,
+            onChange: (value) => recordContext(applicable: value),
+          ),
+        ],
+      ],
+    ],
+  );
+
+  Widget exam() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      title('Examen Ottawa'),
+      const SizedBox(height: 4),
+      Text('${zone.label} · ${side.toLowerCase()} · ? = non évalué'),
+      const SizedBox(height: 8),
+      assessmentContext(),
+      if (canExamine) ...[
+        const SizedBox(height: 12),
+        if (zone == Zone.cheville || zone == Zone.pied)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              zone == Zone.cheville
+                  ? 'Douleur osseuse à la pointe ou sur les 6 cm distaux du bord postérieur.'
+                  : 'Recherchez une douleur osseuse à la palpation.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        AssessmentPanel(
+          children: [
+            for (var index = 0; index < answers.length - 1; index++)
+              CheckRow(
+                key: ValueKey('item-$index'),
+                title: compactLabels[zone]![index],
+                value: answers[index],
+                onChange: (value) => setState(() => answers[index] = value),
+                onGuide: () =>
+                    details(items[zone]![index], examiner[zone]![index]),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Quatre pas en charge impossibles ?',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+            ),
+            IconButton(
+              tooltip: 'Repère : quatre pas en charge',
+              onPressed: () => details('Quatre pas en charge', appuiRepere),
+              icon: Icon(
+                Icons.info_outline,
+                size: 18,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
+          ],
+        ),
+        AssessmentPanel(
+          children: [
+            CheckRow(
+              key: const ValueKey('walk-injury'),
+              title: 'Juste après le traumatisme',
+              value: walkAtInjury,
+              onChange: (value) => recordWalking(injury: value),
+            ),
+            CheckRow(
+              key: const ValueKey('walk-exam'),
+              title: 'À l’examen',
+              value: walkAtExam,
+              onChange: (value) => recordWalking(exam: value),
+            ),
+          ],
+        ),
+      ],
+    ],
+  );
+
+  Widget field(TextEditingController controller, String label) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: TextField(
+      controller: controller,
+      minLines: 1,
+      maxLines: 3,
+      maxLength: 300,
+      enableSuggestions: false,
+      autocorrect: false,
+      decoration: InputDecoration(labelText: label, counterText: ''),
+    ),
+  );
+
+  void transmission() {
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
         scrollable: true,
-        title: Text(title),
-        content: Text(body),
+        title: const Text('Transmission via MSSanté'),
+        content: const Text(
+          '1. Enregistrez le PDF ou copiez la synthèse.\n\n'
+          '2. Dans votre messagerie MSSanté, vérifiez l’adresse du destinataire professionnel dans l’Annuaire Santé.\n\n'
+          '3. Joignez le PDF ou collez la synthèse. Relisez le message avant de l’envoyer.\n\n'
+          'Pour la recette, utilisez des données fictives.',
+        ),
         actions: [
-          if (hasLink)
-            TextButton(
-              onPressed: () => copy(
-                zone == Zone.genou ? hasKnee : hasAnkleGuide,
-                'Lien HAS',
-              ),
-              child: const Text('Copier la référence HAS'),
-            ),
+          TextButton(
+            onPressed: () => copy(mssante, 'Lien MSSanté'),
+            child: const Text('Copier le lien ANS'),
+          ),
           TextButton(
             onPressed: () => Navigator.pop(context),
             child: const Text('Fermer'),
@@ -435,357 +509,174 @@ class _OttawaPageState extends State<OttawaPage> {
     );
   }
 
-  Widget contextChoice() => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      const OttawaHero(),
-      const SizedBox(height: 24),
-      const ScreenHeading(
-        kicker: 'NOUVEL EXAMEN',
-        title: 'Quelle zone examiner ?',
-        subtitle: 'Choisis la zone, puis le côté.',
-      ),
-      const SizedBox(height: 14),
-      LayoutBuilder(
-        builder: (context, box) => Wrap(
-          spacing: 12,
-          runSpacing: 10,
-          children: [
-            for (final z in Zone.values)
-              SizedBox(
-                width: box.maxWidth >= 630
-                    ? (box.maxWidth - 24) / 3
-                    : box.maxWidth,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ZoneTile(
-                      zone: z,
-                      onTap: () => setState(
-                        () => selectedZone = selectedZone == z ? null : z,
-                      ),
-                    ),
-                    if (selectedZone == z)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
-                        child: Wrap(
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: 8,
-                          runSpacing: 4,
-                          children: [
-                            const Text('Côté :'),
-                            for (final side in ['Gauche', 'Droit'])
-                              FilledButton.tonal(
-                                onPressed: () => openAssessment(z, side),
-                                child: Text(side),
-                              ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      ),
-    ],
-  );
-
-  Widget assessmentContext() {
-    final knee = zone == Zone.genou;
-    return AssessmentPanel(
-      children: [
-        Material(
-          color: Colors.transparent,
-          child: ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Avant les tests'),
-            subtitle: Text(
-              scope == Answer.oui && alert == Answer.non
-                  ? 'Règle applicable · pas d’autre motif signalé'
-                  : 'Vérifier le contexte du traumatisme',
-            ),
-            trailing: Icon(showContext ? Icons.expand_less : Icons.expand_more),
-            onTap: () => setState(() => showContext = !showContext),
-          ),
-        ),
-        if (showContext) ...[
-          CheckRow(
-            key: const ValueKey('alert'),
-            title: 'Autre motif d’orientation ou d’imagerie ?',
-            detail: 'Si oui, ne pas attendre le résultat d’Ottawa.',
-            value: alert,
-            onChange: (v) => recordContext(priority: v),
-            onGuide: () => readDetails(
-              'Orientation indépendante d’Ottawa',
-              knee
-                  ? 'Par exemple : autre douleur osseuse focale, plaie profonde. Suivre la filière adaptée à la situation.'
-                  : 'Si la situation impose un avis ou une orientation, suivre la filière adaptée sans attendre les tests.',
-            ),
-          ),
-          if (alert != Answer.oui)
-            CheckRow(
-              key: const ValueKey('scope'),
-              title: 'Règle d’Ottawa applicable ?',
-              detail: knee
-                  ? 'Adulte, traumatisme aigu du genou dans les 7 derniers jours, sans exclusion HAS.'
-                  : 'Adulte, traumatisme aigu de la ${zone == Zone.pied ? 'région du médio-pied' : 'cheville'}, examen interprétable.',
-              value: scope,
-              onChange: (v) => recordContext(applicable: v),
-              onGuide: () => readDetails(
-                'Conditions d’application',
-                knee
-                    ? 'Exclusions HAS : traumatisme de plus de 7 jours, grossesse, lésion cutanée isolée, visite aux urgences avec radiographies préalables, précédente visite aux urgences pour la même lésion, trouble de conscience, paraplégie, traumatismes ou fractures multiples.'
-                    : 'Cette version couvre l’adulte après traumatisme aigu. Si l’examen n’est pas fiable ou si le contexte sort du parcours utilisé, ne pas conclure automatiquement. La limite de 7 jours affichée pour le genou n’est pas appliquée à la cheville ou au pied dans cet outil.',
-                hasLink: true,
-              ),
-            ),
-        ],
-      ],
-    );
-  }
-
-  Widget quickAssessment() {
-    final canExamine = scope == Answer.oui && alert == Answer.non;
+  Widget synthesis() {
+    final snapshot = report;
+    final outcome = snapshot.outcome;
+    final colors = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ScreenHeading(
-          kicker: '${zone.label.toUpperCase()} · ${side.toUpperCase()}',
-          title: 'Examen Ottawa',
-          subtitle: canExamine
-              ? '$recordedCount / ${answers.length} éléments renseignés'
-              : 'Vérifier si la règle peut s’appliquer.',
-        ),
+        title('Synthèse'),
+        const SizedBox(height: 4),
+        Text('${zone.label} · ${side.toLowerCase()}'),
         const SizedBox(height: 12),
-        assessmentContext(),
-        if (canExamine) ...[
-          const SizedBox(height: 12),
-          AssessmentPanel(
-            compact: true,
+        section(outcome.label, [
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              recommendation(zone, outcome),
+              style: TextStyle(
+                color: outcome == Outcome.avisPrioritaire
+                    ? colors.error
+                    : colors.primary,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(outcome.detail),
+          if (clinicalFollowUp(zone, outcome) case final String followUp) ...[
+            const SizedBox(height: 8),
+            Text(followUp),
+          ],
+          ExpansionTile(
+            title: const Text('Détail de l’examen'),
+            tilePadding: EdgeInsets.zero,
+            expandedCrossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (var i = 0; i < answers.length - 1; i++)
-                CheckRow(
-                  key: ValueKey('item-$i'),
-                  title: compactLabels[zone]![i],
-                  detail: bedsideGuides[zone]![i],
-                  value: answers[i],
-                  onChange: (v) => setState(() => answers[i] = v),
-                  onGuide: () =>
-                      readDetails(items[zone]![i], examiner[zone]![i]),
-                  compact: true,
+              for (final line in snapshot.findings)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(line),
                 ),
             ],
           ),
+        ]),
+        const SizedBox(height: 12),
+        section('Propositions à discuter', [
+          field(exams, 'Examens complémentaires'),
+          field(rehab, 'Rééducation envisagée'),
+          field(equipment, 'Matériel médical envisagé'),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Consigner une prescription déjà établie'),
+            subtitle: const Text('Par un professionnel habilité'),
+            value: showPrescription,
+            onChanged: (value) => setState(() => showPrescription = value),
+          ),
+          if (showPrescription)
+            field(prescription, 'Prescription déjà établie'),
+          const SizedBox(height: 8),
+          field(notes, 'Observations libres'),
+        ]),
+        const SizedBox(height: 12),
+        section('Compte rendu de recette', [
+          const Text(
+            'Données fictives uniquement. Ce document est un compte rendu d’orientation sans valeur d’ordonnance.',
+          ),
           const SizedBox(height: 12),
-          section('Marche · quatre pas en charge', [
-            const Text(
-              'Deux appuis par jambe, même en boitant. Ne pas faire marcher si l’essai paraît dangereux.',
-            ),
-            const SizedBox(height: 6),
-            CheckRow(
-              key: const ValueKey('walk-injury'),
-              title: 'Impossible juste après le traumatisme ?',
-              value: walkAtInjury,
-              onChange: (v) => recordWalking(injury: v),
-              onGuide: () =>
-                  readDetails('Appui juste après le traumatisme', appuiRepere),
-              compact: true,
-            ),
-            CheckRow(
-              key: const ValueKey('walk-exam'),
-              title: 'Impossible à l’examen ?',
-              value: walkAtExam,
-              onChange: (v) => recordWalking(exam: v),
-              onGuide: () => readDetails('Appui lors de l’examen', appuiRepere),
-              compact: true,
-            ),
-          ]),
-        ],
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton.icon(
+                onPressed: exporting ? null : export,
+                icon: const Icon(Icons.picture_as_pdf_outlined),
+                label: Text(exporting ? 'Préparation…' : 'Générer le PDF'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => copy(report.plainText, 'Compte rendu'),
+                icon: const Icon(Icons.copy_outlined),
+                label: const Text('Copier la synthèse'),
+              ),
+              TextButton.icon(
+                onPressed: transmission,
+                icon: const Icon(Icons.lock_outline),
+                label: const Text('Transmission MSSanté'),
+              ),
+            ],
+          ),
+        ]),
       ],
     );
   }
 
-  List<Widget> synthesisEvidence() => [
-    if (zone != Zone.genou)
-      Text('Douleur dans la zone : ${answerLabel(answers.first)}'),
-    if (positiveCount > 0) ...[
-      const SizedBox(height: 6),
-      const Text(
-        'Critères positifs',
-        style: TextStyle(fontWeight: FontWeight.w700),
-      ),
-      for (var i = zone == Zone.genou ? 0 : 1; i < answers.length; i++)
-        if (answers[i] == Answer.oui) Text('• ${compactLabels[zone]![i]}'),
-    ],
-    if (recordedCount < answers.length) ...[
-      const SizedBox(height: 6),
-      Text(
-        '${answers.length - recordedCount} élément(s) non renseigné(s) ou non évalué(s).',
-      ),
-    ],
-  ];
-
-  Widget screenContent() {
-    if (step == 0) return contextChoice();
-    if (step == 2) return quickAssessment();
-    if (step == resultStep) {
-      return section('Synthèse · ${zone.label} ${side.toLowerCase()}', [
-        Semantics(
-          liveRegion: true,
-          child: Text(
-            recommendation(zone, outcome),
-            style: const TextStyle(
-              color: blue,
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(outcome.detail),
-        if (scope == null ||
-            scope == Answer.nonEvalue ||
-            alert == null ||
-            alert == Answer.nonEvalue)
-          if (outcome == Outcome.examenIncomplet)
-            const Text(
-              'Reviens à « Avant les tests » pour vérifier si la règle peut s’appliquer.',
-            ),
-        if (scope == Answer.oui && alert == Answer.non) ...[
-          const SizedBox(height: 10),
-          Text('$tally · repère, pas un score.'),
-          ...synthesisEvidence(),
-        ],
-        if (zone == Zone.cheville && outcome == Outcome.positif)
-          const Text(
-            'Après torsion de cheville, la HAS 2025 prévoit une évaluation complémentaire (critères Bernois et diapason 128 Hz). Elle n’est pas calculée ici.',
-          ),
-        const SizedBox(height: 16),
-        field(diagnosis, 'Conclusion kinésithérapique', lines: 2),
-      ]);
-    }
-    if (step == resultStep + 1) {
-      return section('Identités fictives', [
-        field(patient, 'Patient fictif'),
-        field(kine, 'Kinésithérapeute fictif'),
-        field(doctor, 'Médecin traitant fictif (facultatif)'),
-      ]);
-    }
-    return section('Compte rendu fictif', [
-      field(notes, 'Observation fictive (facultatif)', lines: 2),
-      FilledButton.tonalIcon(
-        onPressed: assessmentReady && !exporting ? export : null,
-        icon: const Icon(Icons.picture_as_pdf_outlined),
-        label: Text(exporting ? 'Préparation…' : 'Préparer le PDF de démo'),
-      ),
-      if (!assessmentReady)
-        const Text(
-          'PDF indisponible : complète l’examen ou indique si la règle n’est pas applicable.',
-        ),
-      const SizedBox(height: 8),
-      const Text(
-        'Aucun envoi automatique. Pour cette démo, ne renseigne aucune donnée réelle.',
-      ),
-      TextButton(
-        onPressed: () => copy(mssante, 'Lien ANS MSSanté'),
-        child: const Text('Copier le lien d’information MSSanté'),
-      ),
-      TextButton(
-        onPressed: more,
-        child: const Text('Mentions légales et crédits'),
-      ),
-    ]);
-  }
-
-  int previousStep() => step == 2 ? 0 : step - 1;
-
   @override
   Widget build(BuildContext context) {
-    if (opening) {
-      return OttawaSplash(onContinue: () => setState(() => opening = false));
+    if (step == Step.accueil) {
+      return Scaffold(
+        body: OttawaHome(
+          onStart: () => navigate(Step.territoire),
+          onMore: more,
+        ),
+      );
     }
+    final content = switch (step) {
+      Step.territoire => territory(),
+      Step.examen => exam(),
+      Step.synthese => synthesis(),
+      Step.accueil => const SizedBox.shrink(),
+    };
     return Scaffold(
       appBar: OttawaHeader(onMore: more),
       body: SafeArea(
-        bottom: step == 0,
-        child: Center(
+        bottom: false,
+        child: Align(
+          alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 850),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (step > 0)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-                    child: OttawaStages(active: step),
-                  ),
-                Expanded(
-                  child: SingleChildScrollView(
-                    controller: scroll,
-                    padding: EdgeInsets.fromLTRB(
-                      16,
-                      step == 0 ? 20 : 14,
-                      16,
-                      16,
-                    ),
-                    child: KeyedSubtree(
-                      key: ValueKey(step),
-                      child: screenContent(),
-                    ),
-                  ),
-                ),
-              ],
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: SingleChildScrollView(
+              key: const ValueKey('screen-scroll'),
+              controller: scroll,
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              child: content,
             ),
           ),
         ),
       ),
-      bottomNavigationBar: step == 0
-          ? null
-          : Material(
-              color: Colors.white,
-              child: SafeArea(
-                top: false,
-                child: Center(
-                  heightFactor: 1,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 850),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                      child: Row(
-                        children: [
-                          OutlinedButton(
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size(0, 48),
-                            ),
-                            onPressed: exporting
-                                ? null
-                                : () => go(previousStep()),
-                            child: const Text('Retour'),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: FilledButton(
-                              onPressed: exporting
-                                  ? null
-                                  : step == lastStep
-                                  ? startOver
-                                  : () => go(step + 1),
-                              child: Text(switch (step) {
-                                2 => 'Voir la synthèse',
-                                3 => 'Préparer le compte rendu',
-                                4 => 'Continuer',
-                                _ => 'Nouvel examen',
-                              }),
-                            ),
-                          ),
-                        ],
-                      ),
+      bottomNavigationBar: Material(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        child: SafeArea(
+          top: false,
+          child: Center(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                child: Row(
+                  children: [
+                    OutlinedButton(
+                      onPressed: exporting
+                          ? null
+                          : () => navigate(Step.values[step.index - 1]),
+                      child: const Text('Retour'),
                     ),
-                  ),
+                    if (step != Step.territoire) ...[
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: exporting
+                              ? null
+                              : step == Step.examen
+                              ? () => navigate(Step.synthese)
+                              : startOver,
+                          child: Text(
+                            step == Step.examen
+                                ? 'Voir la synthèse'
+                                : 'Nouvel examen',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
             ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -12,11 +12,8 @@ extension ZoneLabel on Zone {
   };
 }
 
-const hasAnkle = 'https://www.has-sante.fr/jcms/p_3460983/';
 const hasAnkleGuide =
     'https://www.has-sante.fr/upload/docs/application/pdf/2025-05/_reco475_entorse_cheville_boiteaoutils.pdf#page=2';
-const hasKnee =
-    'https://www.has-sante.fr/jcms/p_3278662/fr/pertinence-de-l-imagerie-en-cas-de-gonalgie-chez-l-adulte';
 const ankleOriginal = 'https://pubmed.ncbi.nlm.nih.gov/8433468/';
 
 const bearing =
@@ -43,38 +40,80 @@ const items = <Zone, List<String>>{
   ],
 };
 
-/// Le critère est positif uniquement si l'incapacité est documentée aux deux moments.
-/// Pour un bilan négatif cette version exige que les deux moments soient renseignés.
-Answer? walkingCriterion(Answer? immediately, Answer? consultation) {
-  if (immediately == null || consultation == null) return null;
-  if (immediately == Answer.nonEvalue || consultation == Answer.nonEvalue) {
-    return Answer.nonEvalue;
-  }
-  return immediately == Answer.oui && consultation == Answer.oui
-      ? Answer.oui
-      : Answer.non;
+extension AnswerLabel on Answer {
+  String get label => switch (this) {
+    Answer.oui => 'Oui',
+    Answer.non => 'Non',
+    Answer.nonEvalue => 'Non évalué',
+  };
 }
 
-const bedsideGuides = <Zone, List<String>>{
+const compactLabels = <Zone, List<String>>{
   Zone.cheville: [
-    'Faire montrer la zone douloureuse autour des malléoles.',
-    'Palper la pointe externe et remonter sur le bord osseux arrière sur 6 cm.',
-    'Palper la pointe interne et remonter sur le bord osseux arrière sur 6 cm.',
+    'Douleur en zone malléolaire',
+    'Malléole latérale',
+    'Malléole médiale',
+    'Quatre pas impossibles aux deux moments',
   ],
   Zone.pied: [
-    'Faire montrer la douleur entre l’arrière-pied et l’avant-pied.',
-    'Palper la saillie à la base du 5e métatarsien, sur le bord externe.',
-    'Palper le naviculaire sur le bord interne du médio-pied.',
+    'Douleur au médio-pied',
+    'Base du 5ᵉ métatarsien',
+    'Naviculaire',
+    'Quatre pas impossibles aux deux moments',
   ],
   Zone.genou: [
-    'Vérifier l’âge : 55 ans révolus comptent.',
-    'Palper la patella et vérifier l’absence de tout autre point osseux douloureux.',
-    'Palper la tête de la fibula, à l’extérieur, juste sous le genou.',
-    'Vérifier que la flexion atteint l’angle droit, sans forcer.',
+    'Âge ≥ 55 ans',
+    'Douleur isolée de la patella',
+    'Douleur de la tête fibulaire',
+    'Flexion à 90° impossible',
+    'Quatre pas impossibles aux deux moments',
   ],
 };
 
-// On ne présente jamais une conclusion négative avec un examen incomplet.
+const kneeOriginal = 'https://pubmed.ncbi.nlm.nih.gov/8594242/';
+const hasKneeGuide =
+    'https://www.has-sante.fr/upload/docs/application/pdf/2022-06/app_445_fiche_imagerie_gonalgie_post_trauma_mel.pdf#page=5';
+const ankleScopeReference =
+    'https://recursos.opas.org.br/en/tools/ottawa-ankle-rules';
+
+String scopeSummary(Zone zone) => zone == Zone.genou
+    ? 'Adulte, traumatisme aigu du genou depuis 7 jours ou moins.'
+    : 'Adulte, traumatisme aigu de la région depuis 10 jours ou moins.';
+
+String scopeDetails(Zone zone) {
+  const common =
+      'Grossesse, lésion cutanée isolée, réévaluation de la même '
+      'blessure, radiographies préalables, examen non fiable ou traumatismes multiples.';
+  return zone == Zone.genou
+      ? 'Périmètre adulte HAS. Exclusions : $common Troubles de conscience, '
+            'paraplégie ou fractures multiples.'
+      : 'Périmètre adulte de la validation historique. Exclusions : $common '
+            'Vérifier notamment la coopération, la vigilance et la sensibilité du membre. '
+            'Un œdème empêchant de palper les repères rend l’examen non fiable.';
+}
+
+String alertDetails(Zone zone) => zone == Zone.genou
+    ? 'Une suspicion de luxation, un déficit neurovasculaire, une plaie profonde '
+          'ou un autre point douloureux osseux nécessitent une appréciation indépendante de la règle.'
+    : 'Une déformation, une plaie évocatrice de fracture ouverte, un déficit '
+          'neurovasculaire ou une suspicion de lésion hors des zones Ottawa '
+          'nécessitent une appréciation indépendante. Évaluer séparément '
+          'les zones malléolaire et médio-pied si elles sont toutes deux douloureuses.';
+
+/// Une capacité documentée à l’un des deux moments écarte ce critère.
+Answer? walkingCriterion(Answer? immediately, Answer? consultation) {
+  if (immediately == Answer.non || consultation == Answer.non) {
+    return Answer.non;
+  }
+  if (immediately == Answer.oui && consultation == Answer.oui) {
+    return Answer.oui;
+  }
+  if (immediately == Answer.nonEvalue || consultation == Answer.nonEvalue) {
+    return Answer.nonEvalue;
+  }
+  return null;
+}
+
 Outcome evaluate(
   Zone zone,
   Answer? scope,
@@ -82,17 +121,19 @@ Outcome evaluate(
   List<Answer?> answers,
 ) {
   if (alert == Answer.oui) return Outcome.avisPrioritaire;
+  if (alert != Answer.non) return Outcome.examenIncomplet;
   if (scope == Answer.non) return Outcome.horsCadre;
-  if (scope != Answer.oui ||
-      alert != Answer.non ||
-      answers.length != items[zone]!.length ||
-      answers.any((a) => a == null || a == Answer.nonEvalue)) {
+  if (scope != Answer.oui || answers.length != items[zone]!.length) {
     return Outcome.examenIncomplet;
   }
-  final positive = zone == Zone.genou
-      ? answers.contains(Answer.oui)
-      : answers.first == Answer.oui && answers.skip(1).contains(Answer.oui);
-  return positive ? Outcome.positif : Outcome.negatif;
+  if (zone != Zone.genou) {
+    if (answers.first == Answer.non) return Outcome.negatif;
+    if (answers.first != Answer.oui) return Outcome.examenIncomplet;
+  }
+  final criteria = criteriaOnly(zone, answers);
+  if (criteria.contains(Answer.oui)) return Outcome.positif;
+  if (criteria.every((answer) => answer == Answer.non)) return Outcome.negatif;
+  return Outcome.examenIncomplet;
 }
 
 extension OutcomeLabel on Outcome {
@@ -100,20 +141,20 @@ extension OutcomeLabel on Outcome {
     Outcome.horsCadre => 'Règle non applicable',
     Outcome.examenIncomplet => 'Évaluation incomplète',
     Outcome.avisPrioritaire => 'Avis clinique prioritaire',
-    Outcome.positif => 'Règle d’Ottawa positive',
-    Outcome.negatif => 'Règle d’Ottawa négative',
+    Outcome.positif => 'Ottawa positif',
+    Outcome.negatif => 'Ottawa négatif',
   };
   String get detail => switch (this) {
     Outcome.horsCadre =>
-      'Ne pas utiliser la règle pour conclure sur l’imagerie.',
+      'L’indication d’imagerie relève de l’évaluation clinique.',
     Outcome.examenIncomplet =>
       'Aucune conclusion sur la radiographie à partir de cette saisie.',
     Outcome.avisPrioritaire =>
-      'Ne pas utiliser Ottawa pour écarter une lésion. Suivre la filière adaptée à la situation.',
+      'Suivre la filière adaptée à la situation clinique.',
     Outcome.positif =>
       'La règle oriente vers une radiographie. Tenir compte du contexte et du parcours de soins.',
     Outcome.negatif =>
-      'La règle seule ne retient pas d’indication. Elle ne pose pas de diagnostic et ne prime pas sur le jugement clinique.',
+      'Aucune indication selon Ottawa pour ce territoire. Tenir compte des signes hors règle et de l’évolution clinique.',
   };
 }
 
@@ -124,23 +165,20 @@ const appuiRepere =
 
 const examiner = <Zone, List<String>>{
   Zone.cheville: [
-    'Faire montrer la zone douloureuse autour des malléoles. Cette localisation est une condition d’entrée, pas un point.',
-    'Repère externe : palper la pointe de la malléole puis remonter sur le bord osseux postérieur jusqu’à 6 cm. Ne pas compter une douleur isolée des ligaments en avant.',
+    'Faire montrer la zone douloureuse autour des malléoles. Cette localisation conditionne la règle pour la cheville.',
+    'Repère externe : palper la pointe de la malléole puis remonter sur les 6 cm distaux du bord osseux postérieur.',
     'Repère interne : palper la pointe de la malléole puis les 6 cm distaux de son bord osseux postérieur.',
-    appuiRepere,
   ],
   Zone.pied: [
-    'Faire montrer la région douloureuse entre l’arrière-pied et les avant-pieds. La douleur doit concerner le médio-pied.',
-    'Palper la saillie osseuse à la base du 5e métatarsien, sur le bord externe du pied, pas sa tête près du petit orteil.',
+    'Faire localiser la douleur entre l’arrière-pied et l’avant-pied.',
+    'Palper la saillie osseuse à la base du 5e métatarsien, sur le bord externe du médio-pied.',
     'Sur le bord interne du médio-pied, rechercher une douleur osseuse focale au niveau du naviculaire.',
-    appuiRepere,
   ],
   Zone.genou: [
     'Vérifier l’âge du patient. À 55 ans exactement, répondre « Oui ».',
     'Palper la patella et vérifier que cette douleur osseuse est isolée : pas d’autre point osseux douloureux du genou.',
     'Palper la tête de la fibula, sur le versant externe, juste sous le genou.',
-    'Vérifier si la flexion atteint l’angle droit, sans forcer. Si l’évaluation est impossible, ne pas la noter négative.',
-    appuiRepere,
+    'Vérifier si la flexion atteint l’angle droit, sans forcer. Sélectionner « Non évalué » si le test est impossible.',
   ],
 };
 
@@ -161,3 +199,8 @@ String recommendation(Zone zone, Outcome outcome) => switch (outcome) {
   Outcome.horsCadre =>
     'Hors du cadre Ottawa : pas de préconisation automatique',
 };
+
+String? clinicalFollowUp(Zone zone, Outcome outcome) =>
+    zone == Zone.cheville && outcome == Outcome.positif
+    ? 'Après torsion de cheville, la HAS prévoit les critères Bernois et le diapason à 128 Hz pour affiner l’indication. Ces tests sont distincts d’Ottawa.'
+    : null;

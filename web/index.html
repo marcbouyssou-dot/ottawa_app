@@ -1,77 +1,47 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-  <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
-  -->
   <base href="$FLUTTER_BASE_HREF">
-
   <meta charset="UTF-8">
-  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="Règles d’Ottawa : aide à la décision après traumatisme.">
-
-  <!-- iOS meta tags & icons -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Ottawa · Évaluer avant d’orienter après un traumatisme.">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="Ottawa">
+  <meta name="theme-color" content="#FBFCFE" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/ottawa-180.png">
-
-  <!-- Favicon -->
-  <link rel="icon" type="image/png" href="favicon.png"/>
-
-  <meta name="theme-color" content="#174e9a">
-  <style>
-    body { margin: 0; }
-    #ottawa-loading { position: fixed; inset: 0; display: grid; place-content: center;
-      text-align: center; color: white; font: 15px system-ui, sans-serif;
-      background:
-        radial-gradient(circle at 94% 15%, transparent 25.9vmin, #85b6ff27 26vmin, transparent 26.2vmin 33.6vmin,
-          #85b6ff27 33.8vmin, transparent 34vmin 41.4vmin, #85b6ff27 41.6vmin, transparent 41.8vmin 49.2vmin,
-          #85b6ff27 49.4vmin, transparent 49.6vmin),
-        radial-gradient(circle at 5% 92%, transparent 27.1vmin, #85b6ff1b 27.3vmin, transparent 27.5vmin 36.2vmin,
-          #85b6ff1b 36.4vmin, transparent 36.6vmin 45.3vmin, #85b6ff1b 45.5vmin, transparent 45.7vmin),
-        linear-gradient(135deg, #0f2145, #174e9a);
-    }
-    #ottawa-loading .ottawa-tile { width: 144px; height: 144px; margin: auto;
-      display: grid; place-items: center; box-sizing: border-box;
-      border-radius: 36px; border: 1px solid #89b5ff44; background: #7baaff14; }
-    #ottawa-loading img { width: 116px; height: 116px; border-radius: 26px;
-      box-shadow: 0 10px 28px #21305133; }
-    #ottawa-loading strong { display: block; font-size: 44px; margin-top: 17px; line-height: 1.1; }
-    #ottawa-loading span { margin-top: 9px; color: #dae8ff; }
-  </style>
-  <title>Ottawa</title>
+  <link rel="icon" type="image/png" href="favicon.png">
   <link rel="manifest" href="manifest.json">
+  <title>Ottawa</title>
+  <style>
+    :root { color-scheme: light dark; background: #fbfcfe; color: #1a1c20; }
+    body { margin: 0; font-family: system-ui, sans-serif; }
+    #ottawa-loading { position: fixed; inset: 0; display: grid; place-content: center;
+      justify-items: center; gap: 12px; text-align: center; }
+    #ottawa-loading img { width: 88px; height: 88px; border-radius: 21px; }
+    #ottawa-loading strong { font-size: 24px; }
+    @media (prefers-color-scheme: dark) {
+      :root { background: #111318; color: #e8eaef; }
+    }
+  </style>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
-
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
   <div id="ottawa-loading" role="status" aria-label="Chargement d’Ottawa">
-    <div class="ottawa-tile"><img src="icons/ottawa-180.png" alt=""></div>
+    <img src="icons/ottawa-180.png" alt="">
     <strong>Ottawa</strong>
-    <span>Aide à l’orientation après un traumatisme</span>
   </div>
-  <noscript><style>#ottawa-loading {display:none}</style>Active JavaScript pour ouvrir cette démonstration.</noscript>
+  <noscript><style>#ottawa-loading {display:none}</style>Activez JavaScript pour ouvrir Ottawa.</noscript>
   <script>
-    window.addEventListener('flutter-first-frame', function () {
+    window.addEventListener('flutter-first-frame', () => {
       document.getElementById('ottawa-loading')?.remove();
     }, { once: true });
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('ottawa-offline.js').catch(() => {
+          // Un navigateur sans cache autorisé peut toujours utiliser Ottawa en ligne.
+        });
+      }, { once: true });
+    }
   </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
